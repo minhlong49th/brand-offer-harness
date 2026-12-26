@@ -1,0 +1,62 @@
+{
+  "domain": "rigid.pro",
+  "affiliate_link": "https://rigid.pro?sca_ref=11444823.YSdE4ijWyH&utm_source=11444823&utm_medium=affiliate&utm_campaign=uppromote",
+  "expected": {
+    "brand": "Rigid PRO Camera Cinema Rigs",
+    "market": "US",
+    "brand_type": "dtc",
+    "categories": [
+      "Electronics & Tech"
+    ]
+  },
+  "offers": [
+    {
+      "id": "rigid.pro#1",
+      "kind": "code",
+      "code": "BESTRIG",
+      "discount_type": "% off",
+      "value": 5,
+      "min_order": null,
+      "title": "Save 5% on your first order.",
+      "ends": null,
+      "exclusive": "yes",
+      "source": "exclusive_long",
+      "check": "unverified; not in homepage text 2026-12-26"
+    },
+    {
+      "id": "rigid.pro#2",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "amount off",
+      "value": 65,
+      "min_order": null,
+      "title": "Save $65 on OMNIA Ultimate Bundle",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "rigid.pro#3",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "% off",
+      "value": 59,
+      "min_order": null,
+      "title": "Get 59% off RigidPRO Multi-Purpose Mounting Cheese Plate for URSA Mini",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": true,
+    "fixture": false
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "domain": "skinssexualhealth.co.uk",
+  "affiliate_link": "https://www.skinssexualhealth.co.uk?sca_ref=11610646.9kecqIqn3z",
+  "expected": {
+    "brand": "Skins Sexual Health",
+    "market": "UK",
+    "brand_type": "dtc",
+    "categories": [
+      "Sexual Wellness"
+    ]
+  },
+  "offers": [
+    {
+      "id": "skinssexualhealth.co.uk#1",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "up to % off",
+      "value": 25,
+      "min_order": null,
+      "title": "Up to 25% off: Discounts on Rose sex toys and vibrators.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "skinssexualhealth.co.uk#2",
+      "kind": "code",
+      "code": "EMAIL15",
+      "discount_type": "% off",
+      "value": 15,
+      "min_order": null,
+      "title": "15% off on favourite products via email signup or promo.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified; not in homepage text 2026-12-26"
+    },
+    {
+      "id": "skinssexualhealth.co.uk#new1",
+      "kind": "code",
+      "code": "DEC15",
+      "discount_type": null,
+      "value": null,
+      "min_order": null,
+      "title": null,
+      "ends": null,
+      "exclusive": "no",
+      "source": "brand_home",
+      "quote": "15% Off at Checkout ... Ends in: 00 Days",
+      "check": "seen in homepage text 2026-12-26; có thể đã hết hạn"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": false,
+    "fixture": true
+  }
+}

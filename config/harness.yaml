@@ -1,0 +1,34 @@
+# config/harness.yaml — kiểm bằng Zod khi khởi động (src/config.ts)
+concurrency: 4                 # số brand chạy cùng lúc
+per_domain_rps: 0.2            # tối đa 1 request mỗi 5 giây trên một domain
+http_timeout_ms: 15000
+user_agent: "ProductInsightResearchBot/1.0"
+min_offers: 3
+max_offers: 8                  # tối đa offer xuất cho một brand
+max_codes: 5                   # trong đó tối đa 5 offer kind=code
+publish_threshold: 0.6
+recheck_days: 7                # chạy lại brand sau bao nhiêu ngày
+skip_if_unchanged: true        # bỏ gọi model nếu hash trang không đổi
+llm:
+  max_input_chars: 12000
+  max_calls_per_brand: 6
+topup:
+  mode: bounded                # bounded | long_prompt | off
+  max_tool_calls: 6
+  max_search_queries: 4
+hints:
+  tenereteam: { enabled: true, min_interval_s: 10 }
+  hotdeals: { enabled: true, min_interval_s: 10 }
+  simplycodes: { enabled: false }
+  worthepenny: { enabled: false }
+verify:
+  enabled: false               # bật ở giai đoạn 2
+  playwright_fallback: true
+  max_codes_per_brand: 5
+  localize: true
+  clear_retry: { after_min: 10, max_tries: 3 }
+threshold_tracking:
+  target_precision: 0.9
+  min_outcomes_for_change: 200
+  min_weeks_for_change: 4
+  bucket_size: 0.05

@@ -1,0 +1,49 @@
+{
+  "domain": "fdracing.co.uk",
+  "affiliate_link": "https://fdracing.co.uk?sca_ref=11787910.ztulpl0eRU",
+  "expected": {
+    "brand": "FD Racing",
+    "market": "UK",
+    "brand_type": "dtc",
+    "categories": [
+      "Automotive"
+    ]
+  },
+  "offers": [
+    {
+      "id": "fdracing.co.uk#1",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "free shipping",
+      "value": null,
+      "min_order": 200,
+      "title": "Get free UK shipping on all orders over £200.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "fdracing.co.uk#2",
+      "kind": "code",
+      "code": "CHECKOUT5",
+      "discount_type": "% off",
+      "value": 5,
+      "min_order": null,
+      "title": "Get 5% off first order.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified; not in homepage text 2026-12-26"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": true,
+    "fixture": false
+  }
+}

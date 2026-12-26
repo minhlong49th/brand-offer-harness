@@ -1,0 +1,62 @@
+{
+  "domain": "tophatters.co",
+  "affiliate_link": "https://tophatters.co?sca_ref=11349317.uzvM5NON1cv4bNf",
+  "expected": {
+    "brand": "Tophatter's Inc",
+    "market": "US",
+    "brand_type": "dtc",
+    "categories": [
+      "Department Stores & Marketplaces"
+    ]
+  },
+  "offers": [
+    {
+      "id": "tophatters.co#1",
+      "kind": "code",
+      "code": "FIRST20",
+      "discount_type": "% off",
+      "value": 20,
+      "min_order": null,
+      "title": "Get 20% OFF your first order",
+      "ends": null,
+      "exclusive": "yes",
+      "source": "exclusive_long",
+      "check": "unverified; not in homepage text 2026-12-26"
+    },
+    {
+      "id": "tophatters.co#2",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "up to % off",
+      "value": 90,
+      "min_order": null,
+      "title": "Shop smashingly hot deals with discounts up to 90% off.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "tophatters.co#3",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "free shipping",
+      "value": null,
+      "min_order": null,
+      "title": "Enjoy free shipping on eligible orders.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": false,
+    "fixture": false
+  }
+}

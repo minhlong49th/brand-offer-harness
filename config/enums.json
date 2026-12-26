@@ -1,0 +1,81 @@
+{
+  "source": "coupon-aggregator repo audit 2026-12-26 (drizzle/0018, offers/db/schema.ts)",
+  "brand_type": [
+    "dtc",
+    "saas"
+  ],
+  "kind": [
+    "code",
+    "deal"
+  ],
+  "discount_type": {
+    "percent": "% off",
+    "amount": "amount off",
+    "up_to_percent": "up to % off",
+    "free_shipping": "free shipping",
+    "free_trial": "free trial",
+    "other": "other"
+  },
+  "markets": {
+    "US": "USD",
+    "UK": "GBP",
+    "CA": "CAD",
+    "AU": "AUD",
+    "DE": "EUR",
+    "EU": "EUR"
+  },
+  "categories": {
+    "dtc": [
+      "Women's Clothing",
+      "Men's Clothing",
+      "Shoes",
+      "Bags & Accessories",
+      "Jewelry & Watches",
+      "Beauty & Personal Care",
+      "Health & Wellness",
+      "Sexual Wellness",
+      "Home & Kitchen",
+      "Garden & DIY",
+      "Electronics & Tech",
+      "Sports & Outdoors",
+      "Toys & Games",
+      "Arts & Crafts",
+      "Baby & Kids",
+      "Pet Supplies",
+      "Food & Drink",
+      "Gifts & Flowers",
+      "Automotive",
+      "Travel",
+      "Entertainment",
+      "Business & Office",
+      "Services & Subscriptions",
+      "Department Stores & Marketplaces",
+      "Finance & Insurance",
+      "Vape & Tobacco"
+    ],
+    "saas": [
+      "AI Tools",
+      "Marketing & Social Media",
+      "SEO Tools",
+      "Email & SMS Marketing",
+      "Sales & CRM",
+      "Web Hosting & Domains",
+      "Website Builders",
+      "VPN & Security",
+      "Productivity & Collaboration",
+      "Design & Video Tools",
+      "Developer Tools",
+      "Cloud Storage & Backup",
+      "Ecommerce Tools",
+      "Accounting & Finance Software",
+      "HR & Recruiting",
+      "Online Courses & Learning",
+      "Software Utilities"
+    ]
+  },
+  "exclusive": [
+    "yes",
+    "no"
+  ],
+  "max_rows": 500
+}

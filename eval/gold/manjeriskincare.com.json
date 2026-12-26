@@ -1,0 +1,62 @@
+{
+  "domain": "manjeriskincare.com",
+  "affiliate_link": "https://manjeriskincare.com?sca_ref=11733170.uY1OHYpgKBvxaM",
+  "expected": {
+    "brand": "Manjeri Skincare",
+    "market": "US",
+    "brand_type": "dtc",
+    "categories": [
+      "Beauty & Personal Care"
+    ]
+  },
+  "offers": [
+    {
+      "id": "manjeriskincare.com#1",
+      "kind": "code",
+      "code": "MNJLONG",
+      "discount_type": "% off",
+      "value": 10,
+      "min_order": null,
+      "title": "Extra 10% Off Store-wide",
+      "ends": null,
+      "exclusive": "yes",
+      "source": "exclusive_long",
+      "check": "unverified; not in homepage text 2026-12-26"
+    },
+    {
+      "id": "manjeriskincare.com#2",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "% off",
+      "value": 20,
+      "min_order": null,
+      "title": "Get 20% off when buy the Ultimate Body Glow Set",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "manjeriskincare.com#3",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "free shipping",
+      "value": null,
+      "min_order": 50,
+      "title": "Free shipping on orders over $50 USD.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": true,
+    "fixture": true
+  }
+}

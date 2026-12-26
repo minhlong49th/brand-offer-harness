@@ -1,0 +1,63 @@
+{
+  "domain": "kimecopak.ca",
+  "affiliate_link": "https://www.kimecopak.ca?sca_ref=11888949.aO73frPpmx",
+  "expected": {
+    "brand": "KimEcopak",
+    "market": "CA",
+    "brand_type": "dtc",
+    "categories": [
+      "Home & Kitchen",
+      "Business & Office"
+    ]
+  },
+  "offers": [
+    {
+      "id": "kimecopak.ca#1",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "up to % off",
+      "value": 50,
+      "min_order": null,
+      "title": "Save Up to 50% on Winter Packaging",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "kimecopak.ca#2",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "up to % off",
+      "value": 7,
+      "min_order": null,
+      "title": "Subscribe & Save: 5% OFF next order + up to 7% OFF future orders",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "kimecopak.ca#3",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "up to % off",
+      "value": 17,
+      "min_order": null,
+      "title": "Get up to 17% OFF Grocery & Shopping Bags",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": false,
+    "fixture": false
+  }
+}

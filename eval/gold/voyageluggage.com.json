@@ -1,0 +1,63 @@
+{
+  "domain": "voyageluggage.com",
+  "affiliate_link": "https://voyageluggage.com?sca_ref=11452332.Y5JkizSwP1O",
+  "expected": {
+    "brand": "Voyage Luggage",
+    "market": "US",
+    "brand_type": "dtc",
+    "categories": [
+      "Travel",
+      "Bags & Accessories"
+    ]
+  },
+  "offers": [
+    {
+      "id": "voyageluggage.com#1",
+      "kind": "code",
+      "code": "VLSAVE",
+      "discount_type": "% off",
+      "value": 20,
+      "min_order": null,
+      "title": "Get 20% Off Tumi Merge Short Trip Expandable 4 Wheeled Packing Case",
+      "ends": null,
+      "exclusive": "yes",
+      "source": "exclusive_long",
+      "check": "unverified; not in homepage text 2026-12-26"
+    },
+    {
+      "id": "voyageluggage.com#2",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "up to % off",
+      "value": 25,
+      "min_order": null,
+      "title": "Save up to 25% off on luggage, bags, and travel essentials",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "voyageluggage.com#3",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "up to % off",
+      "value": 15,
+      "min_order": null,
+      "title": "Get up to 15% off for first-time customers.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": false,
+    "fixture": false
+  }
+}

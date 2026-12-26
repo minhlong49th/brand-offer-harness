@@ -1,0 +1,63 @@
+{
+  "domain": "oxfordhomeware.co.uk",
+  "affiliate_link": "https://oxfordhomeware.co.uk?sca_ref=11610155.gR89zIqXIyma",
+  "expected": {
+    "brand": "Oxford Homeware",
+    "market": "UK",
+    "brand_type": "dtc",
+    "categories": [
+      "Home & Kitchen"
+    ]
+  },
+  "offers": [
+    {
+      "id": "oxfordhomeware.co.uk#1",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "% off",
+      "value": 50,
+      "min_order": null,
+      "title": "Save 50% on Quilted Mattress Protectors (Extra Deep).",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "oxfordhomeware.co.uk#2",
+      "kind": "code",
+      "code": "GET15",
+      "discount_type": "% off",
+      "value": 15,
+      "min_order": 150,
+      "title": "Spend £150 & Get 15% Off",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified; not in homepage text 2026-12-26"
+    },
+    {
+      "id": "oxfordhomeware.co.uk#new1",
+      "kind": "code",
+      "code": "SPRING10",
+      "discount_type": null,
+      "value": null,
+      "min_order": null,
+      "title": null,
+      "ends": null,
+      "exclusive": "no",
+      "source": "brand_home",
+      "quote": "Buy any 3 items | Get Extra 10% off ... Spring Long Weekend Sale",
+      "check": "seen in homepage text 2026-12-26; có thể đã cũ"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": true,
+    "fixture": true
+  }
+}

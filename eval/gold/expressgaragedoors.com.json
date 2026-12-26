@@ -1,0 +1,62 @@
+{
+  "domain": "expressgaragedoors.com",
+  "affiliate_link": "https://www.expressgaragedoors.com?sca_ref=11444770.xdtGalihUj",
+  "expected": {
+    "brand": "Express Garage Doors",
+    "market": "US",
+    "brand_type": "dtc",
+    "categories": [
+      "Garden & DIY"
+    ]
+  },
+  "offers": [
+    {
+      "id": "expressgaragedoors.com#1",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "up to % off",
+      "value": 23,
+      "min_order": null,
+      "title": "Save up to 23% on Brackets Collections",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "expressgaragedoors.com#2",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "free shipping",
+      "value": null,
+      "min_order": 150,
+      "title": "Free shipping for orders over $150",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "expressgaragedoors.com#3",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "up to % off",
+      "value": 18,
+      "min_order": null,
+      "title": "Save up to 18% on Mini Storage",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": false,
+    "fixture": false
+  }
+}

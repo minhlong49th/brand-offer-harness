@@ -1,0 +1,77 @@
+{
+  "domain": "pediped.com",
+  "affiliate_link": "https://www.pediped.com?sca_ref=11263599.begoSxrumZJ",
+  "expected": {
+    "brand": "Pediped",
+    "market": "US",
+    "brand_type": "dtc",
+    "categories": [
+      "Shoes",
+      "Baby & Kids"
+    ]
+  },
+  "offers": [
+    {
+      "id": "pediped.com#1",
+      "kind": "code",
+      "code": "NICHOLASMCLEOD",
+      "discount_type": "% off",
+      "value": 15,
+      "min_order": null,
+      "title": "15% Off Sitewide",
+      "ends": null,
+      "exclusive": "yes",
+      "source": "exclusive_long",
+      "check": "unverified; not in homepage text 2026-12-26"
+    },
+    {
+      "id": "pediped.com#2",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "up to % off",
+      "value": 14,
+      "min_order": null,
+      "title": "Save up to 14% Off on Water Shoes",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "pediped.com#3",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "up to % off",
+      "value": 20,
+      "min_order": null,
+      "title": "Save up to 20% Off on Dress Shoes",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "pediped.com#new1",
+      "kind": "code",
+      "code": "XMAS40",
+      "discount_type": null,
+      "value": null,
+      "min_order": null,
+      "title": null,
+      "ends": null,
+      "exclusive": "no",
+      "source": "brand_home",
+      "quote": "EXTRA 40% OFF Selected Styles",
+      "check": "seen in homepage text 2026-12-26"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": true,
+    "fixture": false
+  }
+}

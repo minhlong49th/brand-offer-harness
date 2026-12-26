@@ -1,0 +1,11 @@
+services:
+  postgres:
+    image: postgres:17
+    environment: { POSTGRES_USER: harness, POSTGRES_PASSWORD: harness, POSTGRES_DB: harness }
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+  redis:
+    image: redis:7
+    ports: ["6379:6379"]
+volumes:
+  pgdata: {}

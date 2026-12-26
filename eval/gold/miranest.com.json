@@ -1,0 +1,62 @@
+{
+  "domain": "miranest.com",
+  "affiliate_link": "https://miranest.com/collections/affiliate-20-off-7-jelly?sca_ref=11438822.doaq91DstD1u&utm_source=uppromote&utm_medium=robert-wright&utm_campaign=affiliate-20p",
+  "expected": {
+    "brand": "MIRANEST",
+    "market": "US",
+    "brand_type": "dtc",
+    "categories": [
+      "Pet Supplies"
+    ]
+  },
+  "offers": [
+    {
+      "id": "miranest.com#1",
+      "kind": "code",
+      "code": "COUPERT10",
+      "discount_type": "up to % off",
+      "value": 10,
+      "min_order": null,
+      "title": "Up to 10% Off Sitewide",
+      "ends": null,
+      "exclusive": "yes",
+      "source": "exclusive_long",
+      "check": "unverified; not in homepage text 2026-12-26"
+    },
+    {
+      "id": "miranest.com#2",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "% off",
+      "value": 20,
+      "min_order": null,
+      "title": "Subscribe & Save 20% on Jelly Stick for Dogs",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "miranest.com#3",
+      "kind": "code",
+      "code": "Demand10",
+      "discount_type": "up to % off",
+      "value": 10,
+      "min_order": null,
+      "title": "Up to 10% Off Sitewide",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified; not in homepage text 2026-12-26"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": false,
+    "fixture": false
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "domain": "kingswayjewelry.com",
+  "affiliate_link": "https://kingswayjewelry.com?sca_ref=11778406.rh7AFof1id",
+  "expected": {
+    "brand": "Kingsway Jewelry",
+    "market": "US",
+    "brand_type": "dtc",
+    "categories": [
+      "Jewelry & Watches"
+    ]
+  },
+  "offers": [
+    {
+      "id": "kingswayjewelry.com#1",
+      "kind": "code",
+      "code": "KWJ12",
+      "discount_type": "% off",
+      "value": 12,
+      "min_order": null,
+      "title": "Get 12% Off Sitewide",
+      "ends": null,
+      "exclusive": "yes",
+      "source": "exclusive_long",
+      "check": "unverified; not in homepage text 2026-12-26"
+    },
+    {
+      "id": "kingswayjewelry.com#2",
+      "kind": "code",
+      "code": "WELCOME10",
+      "discount_type": "% off",
+      "value": 10,
+      "min_order": null,
+      "title": "10% Off Sitewide",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified; not in homepage text 2026-12-26"
+    },
+    {
+      "id": "kingswayjewelry.com#3",
+      "kind": "code",
+      "code": "KINGS10",
+      "discount_type": "% off",
+      "value": 10,
+      "min_order": null,
+      "title": "Extra 10% Off Store-wide",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified; not in homepage text 2026-12-26"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": false,
+    "fixture": false
+  }
+}

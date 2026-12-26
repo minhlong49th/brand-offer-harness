@@ -1,0 +1,62 @@
+{
+  "domain": "kiyomatcha.com",
+  "affiliate_link": "https://kiyomatcha.com?sca_ref=11772420.XV7TPkngBZ",
+  "expected": {
+    "brand": "Kiyo Matcha",
+    "market": "US",
+    "brand_type": "dtc",
+    "categories": [
+      "Food & Drink"
+    ]
+  },
+  "offers": [
+    {
+      "id": "kiyomatcha.com#1",
+      "kind": "code",
+      "code": "NEW20",
+      "discount_type": "up to % off",
+      "value": 20,
+      "min_order": 40,
+      "title": "Get up to 20% off orders of $40 or more.",
+      "ends": null,
+      "exclusive": "yes",
+      "source": "exclusive_long",
+      "check": "unverified; not in homepage text 2026-12-26"
+    },
+    {
+      "id": "kiyomatcha.com#2",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "other",
+      "value": null,
+      "min_order": 50,
+      "title": "Receive a free can of ceremonial grade matcha with purchases over $50.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "kiyomatcha.com#3",
+      "kind": "code",
+      "code": "WELCOME10",
+      "discount_type": "% off",
+      "value": 10,
+      "min_order": null,
+      "title": "Get an extra 10% off select items.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified; not in homepage text 2026-12-26"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": true,
+    "fixture": false
+  }
+}

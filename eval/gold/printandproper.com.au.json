@@ -1,0 +1,50 @@
+{
+  "domain": "printandproper.com.au",
+  "affiliate_link": "https://printandproper.com.au?sca_ref=11772406.KxdhpQgJnJ",
+  "expected": {
+    "brand": "Print and Proper",
+    "market": "AU",
+    "brand_type": "dtc",
+    "categories": [
+      "Home & Kitchen",
+      "Arts & Crafts"
+    ]
+  },
+  "offers": [
+    {
+      "id": "printandproper.com.au#1",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "free shipping",
+      "value": null,
+      "min_order": null,
+      "title": "Free shipping sitewide globally on all orders",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "printandproper.com.au#2",
+      "kind": "code",
+      "code": "TENOFF",
+      "discount_type": "% off",
+      "value": 10,
+      "min_order": null,
+      "title": "Save 10% when purchasing 2 or more art prints.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified; not in homepage text 2026-12-26"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": false,
+    "fixture": false
+  }
+}

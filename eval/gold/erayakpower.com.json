@@ -1,0 +1,62 @@
+{
+  "domain": "erayakpower.com",
+  "affiliate_link": "https://erayakpower.com?sca_ref=11536021.QggR9HPpCP8",
+  "expected": {
+    "brand": "Erayak Power",
+    "market": "US",
+    "brand_type": "dtc",
+    "categories": [
+      "Garden & DIY"
+    ]
+  },
+  "offers": [
+    {
+      "id": "erayakpower.com#1",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "up to % off",
+      "value": 26,
+      "min_order": null,
+      "title": "Get up to 26% OFF on the Inverter Generator Collection",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "erayakpower.com#2",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "amount off",
+      "value": 100,
+      "min_order": 899,
+      "title": "Save $100 on orders $899+",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "erayakpower.com#3",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "amount off",
+      "value": 120.75,
+      "min_order": null,
+      "title": "Save up to $120.75 on the Automotive Collection",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": false,
+    "fixture": false
+  }
+}

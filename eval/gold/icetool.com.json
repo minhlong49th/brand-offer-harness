@@ -1,0 +1,62 @@
+{
+  "domain": "icetool.com",
+  "affiliate_link": "https://icetool.com?sca_ref=11733100.N1gI3WRH4r",
+  "expected": {
+    "brand": "Icetool Premium Metal Nicotine Pouch Cans",
+    "market": "US",
+    "brand_type": "dtc",
+    "categories": [
+      "Vape & Tobacco"
+    ]
+  },
+  "offers": [
+    {
+      "id": "icetool.com#1",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "% off",
+      "value": 20,
+      "min_order": null,
+      "title": "Save 20% instantly as VAT is automatically deducted at checkout.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "icetool.com#2",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "free shipping",
+      "value": null,
+      "min_order": null,
+      "title": "Get free worldwide shipping on all orders.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "icetool.com#3",
+      "kind": "code",
+      "code": "WELCOME",
+      "discount_type": "% off",
+      "value": 10,
+      "min_order": null,
+      "title": "10% off for new or first orders.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified; not in homepage text 2026-12-26"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": false,
+    "fixture": true
+  }
+}

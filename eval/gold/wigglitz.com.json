@@ -1,0 +1,63 @@
+{
+  "domain": "wigglitz.com",
+  "affiliate_link": "https://wigglitz.com?sca_ref=11772193.ombwdHKNSRYZ",
+  "expected": {
+    "brand": "Wigglitz",
+    "market": "US",
+    "brand_type": "dtc",
+    "categories": [
+      "Toys & Games",
+      "Baby & Kids"
+    ]
+  },
+  "offers": [
+    {
+      "id": "wigglitz.com#1",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "% off",
+      "value": 33,
+      "min_order": null,
+      "title": "Build Your 15-Piece Wigglitz Bundle & Get 33% OFF",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "wigglitz.com#2",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "% off",
+      "value": 40,
+      "min_order": null,
+      "title": "Build 50+ Piece Bundle: 40% OFF + FREE Shipping + Bonus Shiny Items!",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "wigglitz.com#3",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "% off",
+      "value": 33,
+      "min_order": null,
+      "title": "Build a 36-Piece Wigglitz Bundle: Get 33% OFF + FREE Shipping!",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": false,
+    "fixture": false
+  }
+}

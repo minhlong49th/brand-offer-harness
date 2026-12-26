@@ -1,0 +1,49 @@
+{
+  "domain": "boozies.com.au",
+  "affiliate_link": "https://boozies.com.au?sca_ref=11610085.nDsATqzkqH&utm_source=uppromote&utm_medium=socialmedia&utm_campaign=affiliate",
+  "expected": {
+    "brand": "Boozies",
+    "market": "AU",
+    "brand_type": "dtc",
+    "categories": [
+      "Food & Drink"
+    ]
+  },
+  "offers": [
+    {
+      "id": "boozies.com.au#1",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "% off",
+      "value": 67,
+      "min_order": null,
+      "title": "Order 100 or more 3mm Foldable Standard stubby holders to unlock a 67% discount automatically.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "boozies.com.au#2",
+      "kind": "code",
+      "code": "BN20",
+      "discount_type": "% off",
+      "value": 20,
+      "min_order": null,
+      "title": "Enter code BN20 at checkout for extra 20% off sitewide.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified; not in homepage text 2026-12-26"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": false,
+    "fixture": true
+  }
+}

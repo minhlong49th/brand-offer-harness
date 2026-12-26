@@ -1,0 +1,62 @@
+{
+  "domain": "gfoats.com.au",
+  "affiliate_link": "https://gfoats.com.au?sca_ref=11888344.TeFWsr9KbPmj",
+  "expected": {
+    "brand": "GF Oats Australia",
+    "market": "AU",
+    "brand_type": "dtc",
+    "categories": [
+      "Food & Drink"
+    ]
+  },
+  "offers": [
+    {
+      "id": "gfoats.com.au#1",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "% off",
+      "value": 10,
+      "min_order": null,
+      "title": "Get 10% OFF on the Brekky Bundles & Discounted Value Packs Collections",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "gfoats.com.au#2",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "% off",
+      "value": 10,
+      "min_order": null,
+      "title": "Get 10% OFF on the Granola Collections",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "gfoats.com.au#3",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "% off",
+      "value": 10,
+      "min_order": null,
+      "title": "Get 10% OFF on the Anzac Biscuits Collections",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": true,
+    "fixture": false
+  }
+}

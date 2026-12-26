@@ -1,0 +1,62 @@
+{
+  "domain": "nmnbio.co.uk",
+  "affiliate_link": "https://nmnbio.co.uk?sca_ref=11527194.aRtecH0R2a&utm_source=edward-duong&utm_medium=aff&utm_campaign=nmn-launch-edward-duong",
+  "expected": {
+    "brand": "NMNBIO",
+    "market": "UK",
+    "brand_type": "dtc",
+    "categories": [
+      "Health & Wellness"
+    ]
+  },
+  "offers": [
+    {
+      "id": "nmnbio.co.uk#1",
+      "kind": "code",
+      "code": "TPDMAX",
+      "discount_type": "% off",
+      "value": 15,
+      "min_order": null,
+      "title": "Get 15% Off Site-wide",
+      "ends": null,
+      "exclusive": "yes",
+      "source": "exclusive_long",
+      "check": "unverified; not in homepage text 2026-12-26"
+    },
+    {
+      "id": "nmnbio.co.uk#2",
+      "kind": "code",
+      "code": "TPDEALS",
+      "discount_type": "% off",
+      "value": 15,
+      "min_order": null,
+      "title": "Extra 15% Off Site-wide",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified; not in homepage text 2026-12-26"
+    },
+    {
+      "id": "nmnbio.co.uk#3",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "up to % off",
+      "value": 25,
+      "min_order": null,
+      "title": "Save up to 25% Off on Ultimate Biohacker Bundle",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": false,
+    "fixture": false
+  }
+}

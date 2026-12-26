@@ -1,0 +1,76 @@
+{
+  "domain": "canmakeusa.com",
+  "affiliate_link": "https://canmakeusa.com?sca_ref=11444793.T4l7ZAlJUSIK&utm_source=affiliate&utm_medium=referral&utm_campaign=sales",
+  "expected": {
+    "brand": "CANMAKEUSA",
+    "market": "US",
+    "brand_type": "dtc",
+    "categories": [
+      "Beauty & Personal Care"
+    ]
+  },
+  "offers": [
+    {
+      "id": "canmakeusa.com#1",
+      "kind": "code",
+      "code": "CANMAKEUSA",
+      "discount_type": "% off",
+      "value": 10,
+      "min_order": 35,
+      "title": "Get 10% OFF Sitewide when you spend $35+",
+      "ends": null,
+      "exclusive": "yes",
+      "source": "exclusive_long",
+      "check": "unverified; not in homepage text 2026-12-26"
+    },
+    {
+      "id": "canmakeusa.com#2",
+      "kind": "code",
+      "code": "TPDMAX",
+      "discount_type": "% off",
+      "value": 20,
+      "min_order": 40,
+      "title": "Get 20% OFF Sitewide when you spend $40+",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified; not in homepage text 2026-12-26"
+    },
+    {
+      "id": "canmakeusa.com#3",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "free shipping",
+      "value": null,
+      "min_order": 35,
+      "title": "Free Shipping over $35",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "canmakeusa.com#new1",
+      "kind": "code",
+      "code": "CANMAKEGIFT",
+      "discount_type": null,
+      "value": null,
+      "min_order": null,
+      "title": null,
+      "ends": null,
+      "exclusive": "no",
+      "source": "brand_home",
+      "quote": "15% OFF ... FREE GIFT OVER $49.00",
+      "check": "seen in homepage text 2026-12-26"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": false,
+    "fixture": false
+  }
+}

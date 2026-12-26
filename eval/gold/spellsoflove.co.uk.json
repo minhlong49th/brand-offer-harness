@@ -1,0 +1,62 @@
+{
+  "domain": "spellsoflove.co.uk",
+  "affiliate_link": "https://www.spellsoflove.co.uk?sca_ref=11733145.vbV4qBtV4l",
+  "expected": {
+    "brand": "Spells Of Love",
+    "market": "UK",
+    "brand_type": "dtc",
+    "categories": [
+      "Women's Clothing"
+    ]
+  },
+  "offers": [
+    {
+      "id": "spellsoflove.co.uk#1",
+      "kind": "code",
+      "code": "WELCOME15",
+      "discount_type": "% off",
+      "value": 15,
+      "min_order": null,
+      "title": "Extra 15% off for new or first orders.",
+      "ends": null,
+      "exclusive": "yes",
+      "source": "exclusive_long",
+      "check": "unverified; not in homepage text 2026-12-26"
+    },
+    {
+      "id": "spellsoflove.co.uk#2",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "free shipping",
+      "value": null,
+      "min_order": 85,
+      "title": "Free UK Standard Delivery on orders over £85.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "spellsoflove.co.uk#3",
+      "kind": "code",
+      "code": "TAKE20",
+      "discount_type": "% off",
+      "value": 16,
+      "min_order": null,
+      "title": "Get 16% Off Storewide",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified; not in homepage text 2026-12-26"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": false,
+    "fixture": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "affiliate_tracking_domains": [
+    "awin1.com", "zenaps.com", "shareasale.com", "shareasale-analytics.com", "sjv.io", "pxf.io", "impact.com",
+    "uppromote.com", "secomapp.com", "goaffpro.com", "refersion.com", "tapfiliate.com", "postaffiliatepro.com",
+    "anrdoezrs.net", "jdoqocy.com", "tkqlhce.com", "dpbolvw.net", "kqzyfj.com", "linksynergy.com",
+    "go.skimresources.com", "partnerize.com", "prf.hn", "avantlink.com", "flexoffers.com", "lnk.to"
+  ],
+  "affiliate_query_params": ["sca_ref", "ref", "aff", "affiliate", "irclickid", "clickid", "ranMID", "ranEAID", "ranSiteID"],
+  "disabled_coupon_sites": ["simplycodes.com", "worthepenny.com"]
+}

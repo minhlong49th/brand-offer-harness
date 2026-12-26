@@ -1,0 +1,62 @@
+{
+  "domain": "snorestop.com",
+  "affiliate_link": "https://snorestop.com/collections/all?sca_ref=11610261.TWHUW22BJX&utm_source=uppromote&utm_medium=afffiliate&utm_campaign=uppromoteaffiliate",
+  "expected": {
+    "brand": "SnoreStop",
+    "market": "US",
+    "brand_type": "dtc",
+    "categories": [
+      "Health & Wellness"
+    ]
+  },
+  "offers": [
+    {
+      "id": "snorestop.com#1",
+      "kind": "code",
+      "code": "SNORES10",
+      "discount_type": "% off",
+      "value": 10,
+      "min_order": null,
+      "title": "Get an extra 10% off sitewide.",
+      "ends": null,
+      "exclusive": "yes",
+      "source": "exclusive_long",
+      "check": "unverified; not in homepage text 2026-12-26"
+    },
+    {
+      "id": "snorestop.com#2",
+      "kind": "code",
+      "code": "SAVE20",
+      "discount_type": "up to % off",
+      "value": 20,
+      "min_order": null,
+      "title": "Save up to 20% on your order.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified; not in homepage text 2026-12-26"
+    },
+    {
+      "id": "snorestop.com#3",
+      "kind": "code",
+      "code": "SNORES15",
+      "discount_type": "% off",
+      "value": 15,
+      "min_order": null,
+      "title": "Get an extra 15% off your sitewide order.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified; not in homepage text 2026-12-26"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": false,
+    "fixture": true
+  }
+}

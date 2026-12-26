@@ -1,0 +1,62 @@
+{
+  "domain": "plantdoc.co",
+  "affiliate_link": "https://plantdoc.co?sca_ref=11778341.rmXqsNF9MM",
+  "expected": {
+    "brand": "PlantDoc",
+    "market": "US",
+    "brand_type": "dtc",
+    "categories": [
+      "Garden & DIY"
+    ]
+  },
+  "offers": [
+    {
+      "id": "plantdoc.co#1",
+      "kind": "code",
+      "code": "TIKTOK",
+      "discount_type": "% off",
+      "value": 10,
+      "min_order": null,
+      "title": "Get 10% off first order.",
+      "ends": null,
+      "exclusive": "yes",
+      "source": "exclusive_long",
+      "check": "unverified; not in homepage text 2026-12-26"
+    },
+    {
+      "id": "plantdoc.co#2",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "% off",
+      "value": 15,
+      "min_order": null,
+      "title": "Save 15% on the \"Four PlantDoc 5-Packs: Each Shape!\" multi-pack bundle",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "plantdoc.co#3",
+      "kind": "code",
+      "code": "TOPOFF",
+      "discount_type": "up to % off",
+      "value": 15,
+      "min_order": null,
+      "title": "Get up to 15% Off Site-wide",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified; not in homepage text 2026-12-26"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": false,
+    "fixture": false
+  }
+}

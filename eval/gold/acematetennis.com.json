@@ -1,0 +1,49 @@
+{
+  "domain": "acematetennis.com",
+  "affiliate_link": "https://www.acematetennis.com?sca_ref=11610860.SqihEc5u5NH&utm_source=uppromote&utm_medium=referral&utm_campaign=standard-affiliate-commission&utm_content=affiliate-Eric-Steed",
+  "expected": {
+    "brand": "Acemate",
+    "market": "US",
+    "brand_type": "dtc",
+    "categories": [
+      "Sports & Outdoors"
+    ]
+  },
+  "offers": [
+    {
+      "id": "acematetennis.com#1",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "amount off",
+      "value": 600,
+      "min_order": null,
+      "title": "Prime Week / Summer sale — save $600 on ACEMATE S10 robot.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "acematetennis.com#2",
+      "kind": "code",
+      "code": "ACEMATE001",
+      "discount_type": "amount off",
+      "value": 50,
+      "min_order": null,
+      "title": "Extra $50 off the robot",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified; not in homepage text 2026-12-26"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": true,
+    "fixture": false
+  }
+}

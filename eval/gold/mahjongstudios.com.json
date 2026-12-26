@@ -1,0 +1,49 @@
+{
+  "domain": "mahjongstudios.com",
+  "affiliate_link": "https://www.mahjongstudios.com?sca_ref=11609286.Ny72u6hDLLSOsqa8",
+  "expected": {
+    "brand": "Mahjong Studios",
+    "market": "US",
+    "brand_type": "dtc",
+    "categories": [
+      "Toys & Games"
+    ]
+  },
+  "offers": [
+    {
+      "id": "mahjongstudios.com#1",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "up to % off",
+      "value": 25,
+      "min_order": null,
+      "title": "Save Up to 25% OFF: Amber Jade / Lunaflor Mahjong Mats (rubber-backed, ships rolled).",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    },
+    {
+      "id": "mahjongstudios.com#2",
+      "kind": "code",
+      "code": "PRIME",
+      "discount_type": "% off",
+      "value": 15,
+      "min_order": null,
+      "title": "15% OFF: Sitewide discount on tiles, mats, racks & bundles. Primary ongoing promo.",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified; not in homepage text 2026-12-26"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": true,
+    "fixture": true
+  }
+}

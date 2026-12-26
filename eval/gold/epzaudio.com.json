@@ -1,0 +1,49 @@
+{
+  "domain": "epzaudio.com",
+  "affiliate_link": "https://epzaudio.com?sca_ref=11612763.WoP3O7gwRDMGr2",
+  "expected": {
+    "brand": "EPZ Audio",
+    "market": "US",
+    "brand_type": "dtc",
+    "categories": [
+      "Electronics & Tech"
+    ]
+  },
+  "offers": [
+    {
+      "id": "epzaudio.com#1",
+      "kind": "code",
+      "code": "welcomepz05",
+      "discount_type": "amount off",
+      "value": 5,
+      "min_order": null,
+      "title": "Get $5 Off Your First Order",
+      "ends": null,
+      "exclusive": "yes",
+      "source": "exclusive_long",
+      "check": "unverified; not in homepage text 2026-12-26"
+    },
+    {
+      "id": "epzaudio.com#2",
+      "kind": "deal",
+      "code": null,
+      "discount_type": "free shipping",
+      "value": null,
+      "min_order": 49.99,
+      "title": "Free shipping on orders over $49.99",
+      "ends": null,
+      "exclusive": "no",
+      "source": "site_or_coupon_site",
+      "check": "unverified"
+    }
+  ],
+  "status": "draft",
+  "notes": "Draft from productinsight-uppromote-100-brands.csv (2026-12-19), offers not checked on the live site. Long: keep only offers you see on the site today, fix values, set verified_on.",
+  "verified_on": null,
+  "scan_2026_12_26": {
+    "platform": "shopify",
+    "home_status": 200,
+    "sale_page": false,
+    "fixture": true
+  }
+}
