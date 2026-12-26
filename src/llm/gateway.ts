@@ -1,5 +1,5 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { generateObject, type LanguageModel } from "ai";
+import { generateObject, generateText, stepCountIs, type LanguageModel, type ToolSet } from "ai";
 import type { z } from "zod";
 import { cfg } from "../config.js";
 import { env } from "../env.js";
@@ -19,6 +19,8 @@ export type CallSink = (r: LlmCallRecord) => Promise<void>;
 
 export interface Gateway {
   callJson<T>(ctx: LlmCtx, step: string, schema: z.ZodType<T>, system: string, input: string): Promise<T>;
+  /** Một lượt agent có tool (C6). Tính là một lần gọi trong max_calls_per_brand; token của mọi bước được cộng vào chi phí. */
+  runAgent(ctx: LlmCtx, step: string, a: { system: string; prompt: string; tools: ToolSet; maxSteps: number }): Promise<{ steps: number }>;
 }
 
 // Giá theo 1M token, đọc từ biến môi trường để đổi model không phải sửa code.
@@ -30,11 +32,12 @@ const price = (inTok: number, outTok: number) =>
  * model và sink được truyền vào để test chạy không cần mạng.
  */
 export function makeGateway(opts: { model?: LanguageModel; modelName?: string; sink: CallSink }): Gateway {
-  const resolve = (): { model: LanguageModel; name: string } => {
+  const resolve = (kind: "small" | "agent" = "small"): { model: LanguageModel; name: string } => {
     if (opts.model) return { model: opts.model, name: opts.modelName ?? "injected" };
     const e = env();
     const provider = createOpenAICompatible({ name: "llm", baseURL: e.LLM_BASE_URL, apiKey: e.LLM_API_KEY, supportsStructuredOutputs: process.env.LLM_STRUCTURED_OUTPUTS === "true" });
-    return { model: provider(e.LLM_MODEL_SMALL), name: e.LLM_MODEL_SMALL };
+    const name = kind === "agent" ? e.LLM_MODEL_AGENT ?? e.LLM_MODEL_SMALL : e.LLM_MODEL_SMALL;
+    return { model: provider(name), name };
   };
   return {
     async callJson(ctx, step, schema, system, input) {
@@ -54,6 +57,18 @@ export function makeGateway(opts: { model?: LanguageModel; modelName?: string; s
       await opts.sink({ runId: ctx.runId, domain: ctx.domain, step, model: name, inputTokens, outputTokens,
         costUsd: price(inputTokens, outputTokens), ms: Date.now() - started });
       return schema.parse(object);   // kiểm lại bằng Zod, kể cả khi model không hỗ trợ structured output
+    },
+    async runAgent(ctx, step, a) {
+      if (ctx.llmCalls >= cfg().llm.max_calls_per_brand) throw new BudgetError(step);
+      const { model, name } = resolve("agent");
+      const started = Date.now();
+      ctx.llmCalls++;
+      const r = await generateText({ model, system: a.system, prompt: a.prompt, tools: a.tools, stopWhen: stepCountIs(a.maxSteps), temperature: 0, maxRetries: 2 });
+      const inputTokens = r.totalUsage.inputTokens ?? 0;
+      const outputTokens = r.totalUsage.outputTokens ?? 0;
+      await opts.sink({ runId: ctx.runId, domain: ctx.domain, step, model: name, inputTokens, outputTokens,
+        costUsd: price(inputTokens, outputTokens), ms: Date.now() - started });
+      return { steps: r.steps.length };
     },
   };
 }

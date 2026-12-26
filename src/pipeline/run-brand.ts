@@ -12,6 +12,9 @@ import { makeTitle } from "./title.js";
 import { modelTitle } from "./title-model.js";
 import { get as httpGet } from "../net/http.js";
 import { verifyAll } from "./verify/index.js";
+import { collectHints } from "./hints/index.js";
+import { recheckSources } from "./recheck.js";
+import { topup } from "./topup-agent.js";
 import type { VerifyOutcome } from "./verify/types.js";
 
 export interface BrandResult {
@@ -43,10 +46,27 @@ export async function runBrand(link: string, deps: ResearchDeps = {}): Promise<B
   if (!d.market) review.push("market missing, offers held");
 
   let cands = r.candidates;
+  const fetcher = deps.fetcher ?? httpGet;
+  // C6: chỉ tìm thêm khi brand chưa đủ min_offers offer dùng được từ site brand và code của Long.
+  const usable = () => dedupe(cands).filter(x => x.c.source === "brand_site" || x.c.source === "exclusive").length;
+  if (usable() < c.min_offers && c.topup.mode !== "off") {
+    const h = await collectHints(d.brand ?? d.domain, d.domain, fetcher, deps.search ? { search: deps.search } : {})
+      .catch(e => ({ candidates: [], review: [`hints_failed: ${String(e).slice(0, 120)}`] }));
+    cands = [...cands, ...h.candidates];
+    review.push(...h.review);
+    if (h.candidates.length) review.push(`hint sites added ${h.candidates.length} unverified offers`);
+    try {
+      const t = await topup({ brand: d.brand ?? d.domain, domain: d.domain }, cands, usable(), gw, r.ctx, fetcher, deps.search ? { search: deps.search } : {});
+      const checked = await recheckSources(t.candidates, fetcher);
+      cands = [...cands, ...checked.kept];
+      for (const x of checked.dropped) review.push(`topup dropped ${x.c.code ?? x.c.discount_type}: ${x.reason}`);
+      if (checked.kept.length) review.push(`search agent added ${checked.kept.length} unverified offers`);
+    } catch (e) { review.push(`topup_failed: ${String(e).slice(0, 160)}`); }
+  }
   let verified: VerifyOutcome | null = null;
   if (c.verify.enabled && d.market) {
     try {
-      const v = await verifyAll(d.domain, d.platform as never, d.market, cands, deps.fetcher ?? httpGet, deps.driver ? { driver: deps.driver } : {});
+      const v = await verifyAll(d.domain, d.platform as never, d.market, cands, fetcher, deps.driver ? { driver: deps.driver } : {});
       cands = v.cands; verified = v.outcome;
       if (v.outcome.blocked) review.push(`cart test stopped: ${v.outcome.blocked}; try again next run`);
       if (v.outcome.cartLeft) review.push("cart_not_cleared: one test cart left on the store");

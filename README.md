@@ -11,13 +11,14 @@ Harness research brand và offer từ affiliate link cho coupon-aggregator. Spec
 - **C4 (code xong, chưa chạy thật):** `run-brand.ts` nối C2, C3 với khử trùng, bảng điểm, title theo template và chọn offer (ngưỡng 0.6, tối đa 8 offer, 5 code). `export/csv.ts` ghi 18 cột theo importer, logo và about chỉ ở dòng đầu; `validate-offer.ts` kiểm từng dòng; `review.md` liệt kê brand cần duyệt. Chạy: `pnpm harness run gold` hoặc `pnpm harness run links.txt`, kết quả ở `eval/runs/<thời điểm>/`.
 - **Lưu và chạy lại:** có `DATABASE_URL` thì lần chạy ghi runs, brands, pages, candidates, offers, offer_scores, llm_calls vào Postgres (`src/db/store.ts`). Trang không đổi sha256 thì dùng lại ứng viên lần trước, không gọi model. Brand đã có thì giữ about và categories cũ. Code Long nhập vào bảng `exclusive_codes` (sửa được trong NocoDB) luôn được thêm với điểm 1. Offer loại other được model viết title, title có code thì bị bỏ.
 - **C5 (code xong, chưa chạy thật, đang tắt trong `harness.yaml`):** `verify/shopify.ts` và `verify/woocommerce.ts` thử giỏ bằng HTTP: một giỏ cho cả brand, đặt quốc gia theo market, kiểm tiền tệ, đo giảm giá có sẵn, gỡ code giữa các lần, luôn xóa giỏ, gặp 403, 429 hay trang chặn bot thì dừng. Magento, BigCommerce, site khác và lỗi kỹ thuật đi `verify/browser.ts` qua interface `BrowserDriver` (`src/browser/`), engine playwright hoặc remote_cdp. Driver từ chối ô email, địa chỉ, điện thoại, thẻ, mật khẩu, nút thanh toán và trang checkout; gặp CAPTCHA hay trang chặn bot thì dừng. Code trình duyệt không thử được ghi vào `browser_jobs` cho agent trên máy Long.
-- **Chưa làm:** C6 trở đi (agent tìm thêm, chấm điểm chi tiết, lịch chạy, eval); C2 chưa render trang JS qua trình duyệt; Crawl4AI Cloud; tự thử xóa lại giỏ sau 10 phút.
+- **C6 (code xong, chưa chạy thật):** chỉ chạy khi brand chưa đủ min_offers offer từ site brand và code của Long. `net/search.ts` gọi Brave (mặc định) hoặc Serper theo SEARCH_PROVIDER, bỏ link affiliate và coupon site đang tắt. `pipeline/hints/` tìm trang brand trên Tenereteam, HotDeals bằng `site:`, theo robots.txt và min_interval_s, chỉ lấy code đã hiện trong HTML, báo lỗi khi giao diện lạ. `topup-agent.ts` là agent có tool web_search, read_page, report_offer, giới hạn lượt tìm và số bước; chế độ long_prompt dùng `prompts/topup-long.md`. `recheck.ts` tải lại trang nguồn, bỏ offer có quote không nằm nguyên văn trên trang hoặc gần chữ hết hạn. Offer từ C6 ghi hint_only, chỉ được đăng khi thử giỏ áp được. Parser đang thử trên HTML tự viết (`test/fixtures/hints/`), cần trang thật lưu từ máy Long.
+- **Chưa làm:** C7 trở đi (agent tìm thêm, chấm điểm chi tiết, lịch chạy, eval); C2 chưa render trang JS qua trình duyệt; Crawl4AI Cloud; tự thử xóa lại giỏ sau 10 phút.
 
 ## Chạy
 
 ```bash
 pnpm install
-pnpm test          # 86 test, gồm migration chạy trên PGlite
+pnpm test          # 95 test, gồm migration chạy trên PGlite
 pnpm typecheck
 pnpm harness check-config
 docker compose -f docker-compose.dev.yml up -d && pnpm db:migrate
