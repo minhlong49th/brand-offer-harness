@@ -21,7 +21,11 @@
       "ends": null,
       "exclusive": "yes",
       "source": "exclusive_long",
-      "check": "unverified; not in homepage text 2026-12-26"
+      "check": "unverified; not in homepage text 2026-12-26",
+      "cart_2026_12_26": {
+        "applied": false,
+        "note": "giỏ 4,50 USD, mã có min_order"
+      }
     },
     {
       "id": "canmakeusa.com#2",
@@ -34,7 +38,11 @@
       "ends": null,
       "exclusive": "no",
       "source": "site_or_coupon_site",
-      "check": "unverified; not in homepage text 2026-12-26"
+      "check": "unverified; not in homepage text 2026-12-26",
+      "cart_2026_12_26": {
+        "applied": false,
+        "note": "giỏ 4,50 USD, mã có min_order"
+      }
     },
     {
       "id": "canmakeusa.com#3",
@@ -61,7 +69,11 @@
       "exclusive": "no",
       "source": "brand_home",
       "quote": "15% OFF ... FREE GIFT OVER $49.00",
-      "check": "seen in homepage text 2026-12-26"
+      "check": "seen in homepage text 2026-12-26",
+      "cart_2026_12_26": {
+        "applied": true,
+        "discount": "15%"
+      }
     }
   ],
   "status": "draft",

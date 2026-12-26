@@ -22,7 +22,11 @@
       "ends": null,
       "exclusive": "yes",
       "source": "exclusive_long",
-      "check": "unverified; not in homepage text 2026-12-26"
+      "check": "unverified; not in homepage text 2026-12-26",
+      "cart_2026_12_26": {
+        "applied": true,
+        "discount": "15% (giỏ VND)"
+      }
     },
     {
       "id": "pediped.com#2",
@@ -62,7 +66,11 @@
       "exclusive": "no",
       "source": "brand_home",
       "quote": "EXTRA 40% OFF Selected Styles",
-      "check": "seen in homepage text 2026-12-26"
+      "check": "seen in homepage text 2026-12-26",
+      "cart_2026_12_26": {
+        "applied": false,
+        "note": "giỏ ra VND, sai market"
+      }
     }
   ],
   "status": "draft",

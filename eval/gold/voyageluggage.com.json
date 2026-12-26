@@ -22,7 +22,11 @@
       "ends": null,
       "exclusive": "yes",
       "source": "exclusive_long",
-      "check": "unverified; not in homepage text 2026-12-26"
+      "check": "unverified; not in homepage text 2026-12-26",
+      "cart_2026_12_26": {
+        "applied": false,
+        "note": null
+      }
     },
     {
       "id": "voyageluggage.com#2",

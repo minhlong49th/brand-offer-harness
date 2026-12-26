@@ -34,7 +34,11 @@
       "ends": null,
       "exclusive": "no",
       "source": "site_or_coupon_site",
-      "check": "unverified; not in homepage text 2026-12-26"
+      "check": "unverified; not in homepage text 2026-12-26",
+      "cart_2026_12_26": {
+        "applied": true,
+        "discount": "~15%, không rõ loại"
+      }
     },
     {
       "id": "skinssexualhealth.co.uk#new1",
@@ -48,7 +52,11 @@
       "exclusive": "no",
       "source": "brand_home",
       "quote": "15% Off at Checkout ... Ends in: 00 Days",
-      "check": "seen in homepage text 2026-12-26; có thể đã hết hạn"
+      "check": "seen in homepage text 2026-12-26; có thể đã hết hạn",
+      "cart_2026_12_26": {
+        "applied": true,
+        "discount": "15%"
+      }
     }
   ],
   "status": "draft",

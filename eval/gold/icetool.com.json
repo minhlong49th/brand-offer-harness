@@ -47,7 +47,11 @@
       "ends": null,
       "exclusive": "no",
       "source": "site_or_coupon_site",
-      "check": "unverified; not in homepage text 2026-12-26"
+      "check": "unverified; not in homepage text 2026-12-26",
+      "cart_2026_12_26": {
+        "applied": true,
+        "discount": "10% (giỏ EUR)"
+      }
     }
   ],
   "status": "draft",
