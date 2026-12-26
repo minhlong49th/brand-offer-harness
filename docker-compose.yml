@@ -1,0 +1,25 @@
+# Mẫu cho Dokploy. Postgres và Redis dùng service Dokploy riêng; đặt DATABASE_URL, REDIS_URL, API_TOKEN, LLM_*, SEARCH_* trong Dokploy, không ghi vào file này.
+services:
+  migrate:
+    build: .
+    command: ["pnpm", "db:migrate"]
+    env_file: .env
+    restart: "no"
+  api:
+    build: .
+    command: ["pnpm", "harness", "api"]
+    env_file: .env
+    ports: ["3000:3000"]
+    volumes: [out:/app/out]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    restart: unless-stopped
+  worker:
+    build: .
+    command: ["pnpm", "harness", "worker"]
+    env_file: .env
+    volumes: [out:/app/out]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    restart: unless-stopped
+    stop_grace_period: 60s
+volumes:
+  out: {}

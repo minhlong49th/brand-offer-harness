@@ -3,7 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
 
 const TABLES = ["runs", "brands", "pages", "candidates", "verifications", "offers", "llm_calls", "exclusive_codes",
-  "browser_jobs", "offer_scores", "offer_outcomes", "threshold_history"];
+  "browser_jobs", "offer_scores", "offer_outcomes", "threshold_history", "run_items", "brand_inputs"];
 const VIEWS = ["v_review_offers", "v_offer_outcomes_scored"];
 
 describe("drizzle migration", () => {

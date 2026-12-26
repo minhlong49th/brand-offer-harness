@@ -22,7 +22,9 @@ export interface ResearchResult {
   reusedOffers: boolean;
 }
 
-export interface ResearchDeps { fetcher?: Fetcher; gateway?: Gateway; sink?: CallSink; runId?: string; store?: Store; driver?: BrowserDriver; search?: typeof search }
+export interface ResearchDeps { fetcher?: Fetcher; gateway?: Gateway; sink?: CallSink; runId?: string; store?: Store; driver?: BrowserDriver; search?: typeof search;
+  /** Hàng đợi truyền vào để giới hạn số brand thử giỏ cùng lúc (queue.verify_concurrency). */
+  verifySlot?: <T>(fn: () => Promise<T>) => Promise<T> }
 
 /**
  * C2 + C3 cho một link. Brand đã có trong DB thì giữ about và categories cũ, không gọi model lại.

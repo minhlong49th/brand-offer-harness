@@ -46,6 +46,14 @@ export const HarnessConfig = z.object({
     brand_timeout_ms: z.number().int().min(10000),
     cdp_url: z.string().url().optional(),
   }),
+  queue: z.object({
+    brand_concurrency: z.number().int().min(1).max(32),
+    verify_concurrency: z.number().int().min(1).max(8),
+    attempts: z.number().int().min(1).max(10),
+    backoff_min: z.number().positive(),
+    max_links_per_job: z.number().int().min(1),
+    out_dir: z.string().min(1),
+  }),
   threshold_tracking: z.object({
     target_precision: z.number().min(0).max(1),
     min_outcomes_for_change: z.number().int().min(1),

@@ -15,6 +15,16 @@ export function readLinks(src: string): string[] {
   return readFileSync(src, "utf8").split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith("#"));
 }
 
+/** Ghi offers.csv (18 cột của importer), review.md và results.json cho một lần chạy. */
+export function writeOutputs(results: BrandResult[], outDir: string) {
+  const { rows, errors } = toRows(results.filter(r => r.brand).map(r => ({ brand: r.brand!, offers: r.published })));
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(`${outDir}/offers.csv`, toCsv(rows));
+  writeFileSync(`${outDir}/review.md`, toReviewMd(results, errors));
+  writeFileSync(`${outDir}/results.json`, JSON.stringify(results, null, 2));
+  return { rows, errors };
+}
+
 async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let i = 0;
@@ -39,11 +49,7 @@ export async function runBatch(src: string, outDir = `eval/runs/${new Date().toI
     log.info({ link: l, published: r.published.length, review: r.review.length, cost: r.costUsd }, "brand done");
     return r;
   });
-  const { rows, errors } = toRows(results.filter(r => r.brand).map(r => ({ brand: r.brand!, offers: r.published })));
-  mkdirSync(outDir, { recursive: true });
-  writeFileSync(`${outDir}/offers.csv`, toCsv(rows));
-  writeFileSync(`${outDir}/review.md`, toReviewMd(results, errors));
-  writeFileSync(`${outDir}/results.json`, JSON.stringify(results, null, 2));
+  const { rows, errors } = writeOutputs(results, outDir);
   const cost = results.reduce((a, r) => a + r.costUsd, 0);
   await store.finishRun(runId, "done", cost);
   await driver?.shutdown();

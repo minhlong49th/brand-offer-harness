@@ -1,0 +1,32 @@
+{
+  "name": "harness: lô hằng ngày",
+  "nodes": [
+    { "parameters": { "rule": { "interval": [{ "field": "cronExpression", "expression": "0 2 * * *" }] } },
+      "name": "02:00 mỗi ngày", "type": "n8n-nodes-base.scheduleTrigger", "typeVersion": 1.2, "position": [0, 0] },
+    { "parameters": { "url": "={{ $env.HARNESS_URL }}/due", "authentication": "genericCredentialType", "genericAuthType": "httpHeaderAuth", "options": {} },
+      "name": "Link cần chạy", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [220, 0] },
+    { "parameters": { "conditions": { "number": [{ "value1": "={{ $json.links.length }}", "operation": "larger", "value2": 0 }] } },
+      "name": "Có link?", "type": "n8n-nodes-base.if", "typeVersion": 1, "position": [440, 0] },
+    { "parameters": { "method": "POST", "url": "={{ $env.HARNESS_URL }}/jobs", "authentication": "genericCredentialType", "genericAuthType": "httpHeaderAuth",
+        "sendBody": true, "specifyBody": "json", "jsonBody": "={{ JSON.stringify({ links: $json.links.slice(0, 1000), source: 'n8n' }) }}", "options": {} },
+      "name": "Tạo run", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [660, 0] },
+    { "parameters": { "amount": 15, "unit": "minutes" }, "name": "Đợi 15 phút", "type": "n8n-nodes-base.wait", "typeVersion": 1.1, "position": [880, 0] },
+    { "parameters": { "url": "={{ $env.HARNESS_URL }}/runs/{{ $('Tạo run').item.json.run_id }}", "authentication": "genericCredentialType", "genericAuthType": "httpHeaderAuth", "options": {} },
+      "name": "Trạng thái run", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [1100, 0] },
+    { "parameters": { "conditions": { "string": [{ "value1": "={{ $json.status }}", "value2": "running" }] } },
+      "name": "Còn chạy?", "type": "n8n-nodes-base.if", "typeVersion": 1, "position": [1320, 0] },
+    { "parameters": { "values": { "string": [{ "name": "text",
+        "value": "=Harness xong {{ $json.run_id }}: {{ $json.done }}/{{ $json.total }} brand, {{ $json.failed }} lỗi, {{ $json.published_offers }} offer đăng được, {{ $json.needs_review }} cần duyệt, chi phí ${{ $json.cost_usd }}" }] } },
+      "name": "Nội dung thông báo", "type": "n8n-nodes-base.set", "typeVersion": 2, "position": [1540, 120] }
+  ],
+  "connections": {
+    "02:00 mỗi ngày": { "main": [[{ "node": "Link cần chạy", "type": "main", "index": 0 }]] },
+    "Link cần chạy": { "main": [[{ "node": "Có link?", "type": "main", "index": 0 }]] },
+    "Có link?": { "main": [[{ "node": "Tạo run", "type": "main", "index": 0 }], []] },
+    "Tạo run": { "main": [[{ "node": "Đợi 15 phút", "type": "main", "index": 0 }]] },
+    "Đợi 15 phút": { "main": [[{ "node": "Trạng thái run", "type": "main", "index": 0 }]] },
+    "Trạng thái run": { "main": [[{ "node": "Còn chạy?", "type": "main", "index": 0 }]] },
+    "Còn chạy?": { "main": [[{ "node": "Đợi 15 phút", "type": "main", "index": 0 }], [{ "node": "Nội dung thông báo", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" }
+}

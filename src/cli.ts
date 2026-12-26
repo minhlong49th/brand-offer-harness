@@ -57,12 +57,45 @@ async function main() {
       } finally { await pg.close(); }
       return;
     }
+    case "api": {
+      const { serve } = await import("@hono/node-server");
+      const { makeApi } = await import("./api.js");
+      const { brandQueue, redisConnection } = await import("./queue/worker.js");
+      if (!process.env.DATABASE_URL) throw new Error("api needs DATABASE_URL");
+      const pg = openPgStore(process.env.DATABASE_URL);
+      const app = makeApi({ db: pg.db, queue: brandQueue(redisConnection()), token: process.env.API_TOKEN ?? "" });
+      const port = Number(process.env.PORT ?? 3000);
+      serve({ fetch: app.fetch, port });
+      log.info({ port }, "harness api listening");
+      return;
+    }
+    case "worker": {
+      const { startBrandWorker, redisConnection } = await import("./queue/worker.js");
+      const { lazyDriver } = await import("./browser/index.js");
+      if (!process.env.DATABASE_URL) throw new Error("worker needs DATABASE_URL");
+      const pg = openPgStore(process.env.DATABASE_URL);
+      const c = cfg();
+      const driver = c.verify.enabled && c.verify.playwright_fallback ? lazyDriver() : undefined;
+      await pg.store.noteScoring(c.publish_threshold, { ...c.scoring });
+      const w = startBrandWorker(redisConnection(), { db: pg.db, store: pg.store, sink: pg.sink, ...(driver ? { driver } : {}) });
+      const stop = async () => { log.info("worker stopping"); await w.close(); await driver?.shutdown(); await pg.close(); process.exit(0); };
+      process.on("SIGTERM", stop); process.on("SIGINT", stop);
+      log.info({ concurrency: c.queue.brand_concurrency }, "harness worker started");
+      return;
+    }
+    case "due": {
+      if (!process.env.DATABASE_URL) throw new Error("due needs DATABASE_URL");
+      const { dueLinks } = await import("./queue/runs.js");
+      const pg = openPgStore(process.env.DATABASE_URL);
+      try { console.log((await dueLinks(pg.db)).join("\n")); } finally { await pg.close(); }
+      return;
+    }
     case "eval":
       log.error({ cmd }, "not implemented yet (C9)");
       process.exitCode = 2;
       return;
     default:
-      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> | report thresholds | eval");
+      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> | report thresholds | api | worker | due | eval");
       process.exitCode = cmd ? 1 : 0;
   }
 }

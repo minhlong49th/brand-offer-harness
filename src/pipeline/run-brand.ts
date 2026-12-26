@@ -71,7 +71,8 @@ export async function runBrand(link: string, deps: ResearchDeps = {}): Promise<B
   let verified: VerifyOutcome | null = null;
   if (c.verify.enabled && d.market) {
     try {
-      const v = await verifyAll(d.domain, d.platform as never, d.market, cands, fetcher, deps.driver ? { driver: deps.driver } : {});
+      const doVerify = () => verifyAll(d.domain, d.platform as never, d.market!, cands, fetcher, deps.driver ? { driver: deps.driver } : {});
+      const v = deps.verifySlot ? await deps.verifySlot(doVerify) : await doVerify();
       cands = v.cands; verified = v.outcome;
       if (v.outcome.blocked) review.push(`cart test stopped: ${v.outcome.blocked}; try again next run`);
       if (v.outcome.cartLeft) review.push("cart_not_cleared: one test cart left on the store");

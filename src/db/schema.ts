@@ -8,7 +8,32 @@ export const runs = pgTable("runs", {
   inputCount: integer("input_count").notNull().default(0),
   status: text("status").notNull().default("running"), // running | done | failed
   costUsd: numeric("cost_usd", { precision: 10, scale: 4 }).notNull().default("0"),
+  source: text("source").notNull().default("cli"),   // cli | n8n | mcp
 });
+
+// Một dòng cho mỗi link trong một lần chạy qua hàng đợi (C8), để biết run xong chưa và không chạy trùng.
+export const runItems = pgTable("run_items", {
+  id: serial("id").primaryKey(),
+  runId: text("run_id").notNull().references(() => runs.id),
+  link: text("link").notNull(),
+  status: text("status").notNull().default("queued"),   // queued | running | done | failed
+  published: integer("published").notNull().default(0),
+  needsReview: boolean("needs_review").notNull().default(false),
+  costUsd: numeric("cost_usd", { precision: 10, scale: 6 }).notNull().default("0"),
+  result: jsonb("result").$type<Record<string, unknown>>(),
+  error: text("error"),
+  attempts: integer("attempts").notNull().default(0),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+}, t => [uniqueIndex("run_items_run_link_idx").on(t.runId, t.link), index("run_items_run_idx").on(t.runId)]);
+
+// Long thêm brand mới ở đây trong NocoDB: affiliate_link, ghi chú, bật hoặc tắt. n8n đọc bảng này để chọn link cần chạy.
+export const brandInputs = pgTable("brand_inputs", {
+  id: serial("id").primaryKey(),
+  affiliateLink: text("affiliate_link").notNull(),
+  note: text("note"),
+  enabled: boolean("enabled").notNull().default(true),
+  addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [uniqueIndex("brand_inputs_link_idx").on(t.affiliateLink)]);
 
 export const brands = pgTable("brands", {
   domain: text("domain").primaryKey(),

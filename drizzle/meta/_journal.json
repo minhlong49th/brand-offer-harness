@@ -15,6 +15,13 @@
       "when": 1798271348267,
       "tag": "0001_c7_review_and_tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798272023597,
+      "tag": "0002_c8_queue",
+      "breakpoints": true
     }
   ]
 }
