@@ -2,6 +2,7 @@ import { loadConfig } from "./config.js";
 import { probeFixtures } from "./eval/probe-fixtures.js";
 import { log } from "./log.js";
 import { brandStep } from "./pipeline/brand-step.js";
+import { research } from "./pipeline/research.js";
 
 const [cmd, arg] = process.argv.slice(2);
 
@@ -20,6 +21,11 @@ async function main() {
       console.log(JSON.stringify({ ...d, pages: pages.map(p => ({ url: p.url, kind: p.kind, chars: p.text.length, jsRendered: p.jsRendered })) }, null, 2));
       return;
     }
+    case "research": {
+      if (!arg) throw new Error("usage: pnpm harness research <affiliate_link>   (needs LLM_* env vars)");
+      console.log(JSON.stringify(await research(arg), null, 2));
+      return;
+    }
     case "probe-fixtures": {
       const rows = await probeFixtures(arg);
       console.table(rows.map(r => ({ domain: r.domain, platform: r.platform, currency: r.currency, market: `${r.market}/${r.expectedMarket}`,
@@ -34,7 +40,7 @@ async function main() {
       process.exitCode = 2;
       return;
     default:
-      console.log("usage: pnpm harness check-config | brand <link> | probe-fixtures [dir] | run | export | eval");
+      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run | export | eval");
       process.exitCode = cmd ? 1 : 0;
   }
 }
