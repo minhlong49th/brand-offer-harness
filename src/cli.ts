@@ -4,10 +4,13 @@ import { log } from "./log.js";
 import { brandStep } from "./pipeline/brand-step.js";
 import { research } from "./pipeline/research.js";
 import { runBatch } from "./run.js";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { cfg } from "./config.js";
 import { openPgStore } from "./db/client.js";
 import { thresholdReport } from "./report/thresholds.js";
+
+// Đọc .env trong thư mục chạy nếu có; biến đã đặt sẵn trong môi trường (Dokploy) được giữ nguyên.
+if (existsSync(".env")) process.loadEnvFile(".env");
 
 const [cmd, arg] = process.argv.slice(2);
 
