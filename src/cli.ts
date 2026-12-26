@@ -3,6 +3,7 @@ import { probeFixtures } from "./eval/probe-fixtures.js";
 import { log } from "./log.js";
 import { brandStep } from "./pipeline/brand-step.js";
 import { research } from "./pipeline/research.js";
+import { runBatch } from "./run.js";
 
 const [cmd, arg] = process.argv.slice(2);
 
@@ -33,14 +34,17 @@ async function main() {
       console.log(`${rows.filter(r => r.ok).length}/${rows.length} match gold`);
       return;
     }
-    case "run":
-    case "export":
+    case "run": {
+      if (!arg) throw new Error("usage: pnpm harness run <links.txt | gold>");
+      await runBatch(arg);
+      return;
+    }
     case "eval":
-      log.error({ cmd }, "not implemented yet (C3-C4)");
+      log.error({ cmd }, "not implemented yet (C9)");
       process.exitCode = 2;
       return;
     default:
-      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run | export | eval");
+      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> | eval");
       process.exitCode = cmd ? 1 : 0;
   }
 }

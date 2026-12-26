@@ -1,0 +1,43 @@
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { cfg } from "./config.js";
+import { toCsv, toRows } from "./export/csv.js";
+import { toReviewMd } from "./export/review.js";
+import { log } from "./log.js";
+import { runBrand, type BrandResult } from "./pipeline/run-brand.js";
+
+/** Đọc link từ file (mỗi dòng một link) hoặc "gold" để lấy affiliate_link của eval/gold. */
+export function readLinks(src: string): string[] {
+  if (src === "gold") return readdirSync("eval/gold").filter(f => f.endsWith(".json"))
+    .map(f => JSON.parse(readFileSync(`eval/gold/${f}`, "utf8")).affiliate_link as string);
+  return readFileSync(src, "utf8").split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith("#"));
+}
+
+async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) { const k = i++; out[k] = await fn(items[k]!); }
+  }));
+  return out;
+}
+
+/** Một lệnh cho cả lô: chạy từng brand, ghi offers.csv, review.md, results.json và in chi phí model trung bình. */
+export async function runBatch(src: string, outDir = `eval/runs/${new Date().toISOString().replace(/[:.]/g, "-")}`) {
+  const links = readLinks(src);
+  const results: BrandResult[] = await pool(links, cfg().concurrency, async l => {
+    const r = await runBrand(l);
+    log.info({ link: l, published: r.published.length, review: r.review.length, cost: r.costUsd }, "brand done");
+    return r;
+  });
+  const { rows, errors } = toRows(results.filter(r => r.brand).map(r => ({ brand: r.brand!, offers: r.published })));
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(`${outDir}/offers.csv`, toCsv(rows));
+  writeFileSync(`${outDir}/review.md`, toReviewMd(results, errors));
+  writeFileSync(`${outDir}/results.json`, JSON.stringify(results, null, 2));
+  const cost = results.reduce((a, r) => a + r.costUsd, 0);
+  const summary = { brands: links.length, rows: rows.length, csv_errors: errors.length,
+    brands_with_3_offers: results.filter(r => r.published.length >= cfg().min_offers).length,
+    avg_cost_usd_per_brand: links.length ? +(cost / links.length).toFixed(5) : 0, out: outDir };
+  console.log(JSON.stringify(summary, null, 2));
+  return summary;
+}
