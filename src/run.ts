@@ -4,6 +4,7 @@ import { toCsv, toRows } from "./export/csv.js";
 import { toReviewMd } from "./export/review.js";
 import { log } from "./log.js";
 import { openPgStore } from "./db/client.js";
+import { lazyDriver } from "./browser/index.js";
 import { memoryStore, type Store } from "./db/store.js";
 import { runBrand, type BrandResult } from "./pipeline/run-brand.js";
 
@@ -27,12 +28,13 @@ async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Prom
 export async function runBatch(src: string, outDir = `eval/runs/${new Date().toISOString().replace(/[:.]/g, "-")}`) {
   const links = readLinks(src);
   const runId = `run-${Date.now()}`;
+  const driver = cfg().verify.enabled && cfg().verify.playwright_fallback ? lazyDriver() : undefined;
   const pg = process.env.DATABASE_URL && process.env.HARNESS_NO_DB !== "1" ? openPgStore(process.env.DATABASE_URL) : null;
   const store: Store = pg?.store ?? memoryStore();
   if (!pg) log.warn("no DATABASE_URL: results are kept in memory only for this run");
   await store.startRun(runId, links.length);
   const results: BrandResult[] = await pool(links, cfg().concurrency, async l => {
-    const r = await runBrand(l, { store, runId, sink: pg?.sink });
+    const r = await runBrand(l, { store, runId, sink: pg?.sink, ...(driver ? { driver } : {}) });
     log.info({ link: l, published: r.published.length, review: r.review.length, cost: r.costUsd }, "brand done");
     return r;
   });
@@ -43,6 +45,7 @@ export async function runBatch(src: string, outDir = `eval/runs/${new Date().toI
   writeFileSync(`${outDir}/results.json`, JSON.stringify(results, null, 2));
   const cost = results.reduce((a, r) => a + r.costUsd, 0);
   await store.finishRun(runId, "done", cost);
+  await driver?.shutdown();
   await pg?.close();
   const summary = { brands: links.length, rows: rows.length, csv_errors: errors.length,
     brands_with_3_offers: results.filter(r => r.published.length >= cfg().min_offers).length,

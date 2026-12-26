@@ -1,17 +1,21 @@
 import { CookieJar } from "tough-cookie";
+import { cfg } from "../../config.js";
+import type { BrowserDriver } from "../../browser/driver.js";
 import type { Candidate } from "../../schema.js";
 import type { Fetcher, Platform } from "../probe.js";
+import { NEEDS_AGENT, verifyBrowser } from "./browser.js";
 import { verifyShopify } from "./shopify.js";
 import type { CodeCheck, VerifyOutcome } from "./types.js";
 import { verifyWoo } from "./woocommerce.js";
 
 /**
- * Thử giỏ cho các code của một brand theo nền tảng. Magento, BigCommerce và site khác chưa có cách thử bằng HTTP:
- * ghi unverifiable với lý do needs_browser để vào hàng agent trình duyệt hoặc review.
- * Code Long nhập không thử. Deal không thử.
+ * Thử giỏ cho các code của một brand. Thứ tự theo spec: Shopify và WooCommerce bằng HTTP; lỗi kỹ thuật (không phải 429, 403
+ * hay trang chặn bot) thì thử lại bằng trình duyệt nếu playwright_fallback bật. Magento, BigCommerce và site khác đi thẳng trình
+ * duyệt. Code trình duyệt cũng không thử được (CAPTCHA, ô code chỉ ở checkout, ...) thì xếp hàng cho agent trên máy Long.
+ * Gặp 429 thì dừng brand tới lần chạy sau. Code Long nhập và deal không thử.
  */
-export async function verifyAll(domain: string, platform: Platform, market: string | null, cands: Candidate[], fetcher: Fetcher)
-  : Promise<{ cands: Candidate[]; outcome: VerifyOutcome }> {
+export async function verifyAll(domain: string, platform: Platform, market: string | null, cands: Candidate[], fetcher: Fetcher,
+  opts: { driver?: BrowserDriver } = {}): Promise<{ cands: Candidate[]; outcome: VerifyOutcome }> {
   const codes = cands.filter(c => c.kind === "code" && c.source !== "exclusive" && c.code);
   if (!codes.length) return { cands, outcome: { checks: [] } };
   const ctx = { domain, base: `https://${domain}`, market, jar: new CookieJar(), fetcher };
@@ -19,6 +23,20 @@ export async function verifyAll(domain: string, platform: Platform, market: stri
   if (platform === "shopify") outcome = await verifyShopify(ctx, codes);
   else if (platform === "woocommerce") outcome = await verifyWoo(ctx, codes);
   else outcome = { checks: codes.map(c => ({ code: c.code!, result: "unverifiable", method: "none", reason: "needs_browser" })) };
+
+  const retry = outcome.blocked ? [] : outcome.checks.filter(k => k.reason === "needs_browser" || (k.reason === "error" && cfg().verify.playwright_fallback));
+  if (retry.length && opts.driver) {
+    const byCode = new Set(retry.map(k => k.code.toUpperCase()));
+    const b = await verifyBrowser(opts.driver, domain, platform, codes.filter(c => byCode.has(c.code!.toUpperCase())));
+    const got = new Map(b.checks.map(k => [k.code.toUpperCase(), k] as const));
+    outcome = { ...outcome, checks: outcome.checks.map(k => got.get(k.code.toUpperCase()) ?? k),
+      blocked: outcome.blocked ?? b.blocked, cartLeft: outcome.cartLeft || b.cartLeft };
+  }
+  if (!outcome.blocked) {
+    const jobs = outcome.checks.filter(k => k.result === "unverifiable" && k.reason && NEEDS_AGENT.has(k.reason)).map(k => k.code);
+    if (jobs.length) outcome.agentJobs = jobs;
+  }
+
   const byCode = new Map(outcome.checks.map(x => [x.code.toUpperCase(), x] as const));
   const updated = cands.map(c => {
     if (outcome.brandStatus === "coupons_disabled" && c.kind === "code" && c.source !== "exclusive") return { ...c, status: "coupons_disabled" as const };

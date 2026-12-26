@@ -26,6 +26,7 @@ export interface Store {
   saveBrand(b: BrandRow): Promise<void>;
   saveCandidates(runId: string, domain: string, cands: Candidate[], dropped: { c: Candidate; reason: string }[]): Promise<void>;
   saveVerifications(runId: string, domain: string, checks: CodeCheck[]): Promise<void>;
+  queueBrowserJobs(runId: string, domain: string, codes: string[]): Promise<void>;
   saveOffers(domain: string, offers: (Offer & { published: boolean })[], threshold: number): Promise<void>;
 }
 
@@ -98,6 +99,14 @@ export function pgStore(db: Db): Store {
           message: [k.reason, k.message].filter(Boolean).join(": ") || null });
       }
     },
+    async queueBrowserJobs(runId, domain, codes) {
+      for (const code of codes) {
+        const [cand] = await db.select({ id: t.candidates.id }).from(t.candidates)
+          .where(and(eq(t.candidates.runId, runId), eq(t.candidates.domain, domain), eq(sql`upper(${t.candidates.code})`, code.toUpperCase())))
+          .orderBy(desc(t.candidates.id)).limit(1);
+        if (cand) await db.insert(t.browserJobs).values({ candidateId: cand.id, domain, code });
+      }
+    },
     async saveOffers(domain, offers, threshold) {
       await db.delete(t.offerScores).where(sql`${t.offerScores.offerId} in (select id from offers where domain = ${domain})`);
       await db.delete(t.offers).where(eq(t.offers.domain, domain));
@@ -129,6 +138,7 @@ export function memoryStore(seed: { exclusive?: Record<string, Candidate[]> } = 
     async saveBrand(b) { saved.brands!.push(b); },
     async saveCandidates(_r, d, cands) { last.set(d, cands); saved.candidates!.push(...cands); },
     async saveVerifications(_r, _d, checks) { (saved.verifications ??= []).push(...checks); },
+    async queueBrowserJobs(_r, domain, codes) { (saved.browserJobs ??= []).push(...codes.map(code => ({ domain, code }))); },
     async saveOffers(_d, offers) { saved.offers!.push(...offers); },
   };
 }

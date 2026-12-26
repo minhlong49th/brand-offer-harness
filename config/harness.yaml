@@ -27,6 +27,13 @@ verify:
   max_codes_per_brand: 5
   localize: true
   clear_retry: { after_min: 10, max_tries: 3 }
+browser:
+  engine: playwright           # playwright | remote_cdp
+  headless: true
+  page_timeout_ms: 60000
+  max_pages: 2                 # số trang mở cùng lúc
+  brand_timeout_ms: 60000      # thử giỏ bằng trình duyệt quá 60 giây thì dừng, ghi unverifiable
+  # cdp_url: ws://chromium:9222  # chỉ dùng với remote_cdp
 threshold_tracking:
   target_precision: 0.9
   min_outcomes_for_change: 200

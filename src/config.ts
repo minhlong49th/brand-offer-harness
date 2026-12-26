@@ -29,6 +29,14 @@ export const HarnessConfig = z.object({
     localize: z.boolean(),
     clear_retry: z.object({ after_min: z.number().positive(), max_tries: z.number().int().min(0) }),
   }),
+  browser: z.object({
+    engine: z.enum(["playwright", "remote_cdp"]),
+    headless: z.boolean(),
+    page_timeout_ms: z.number().int().min(5000),
+    max_pages: z.number().int().min(1).max(8),
+    brand_timeout_ms: z.number().int().min(10000),
+    cdp_url: z.string().url().optional(),
+  }),
   threshold_tracking: z.object({
     target_precision: z.number().min(0).max(1),
     min_outcomes_for_change: z.number().int().min(1),

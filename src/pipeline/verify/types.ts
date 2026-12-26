@@ -7,7 +7,7 @@ export type VerifyResult = "cart_ok" | "cart_failed" | "unverifiable" | "coupons
 export interface CodeCheck {
   code: string;
   result: VerifyResult;
-  method: "shopify_cart" | "woo_store_api" | "none";
+  method: "shopify_cart" | "woo_store_api" | "browser" | "none";
   reason?: string;            // market_mismatch, first_order_only, checkout_only, blocked, no_product, ...
   currency?: string | null;
   totalBefore?: number | null;
@@ -22,6 +22,7 @@ export interface VerifyOutcome {
   blocked?: string;           // 403, 429, bot_check: dừng brand tới lần chạy sau
   cartLeft?: boolean;         // xóa giỏ thất bại
   brandStatus?: "coupons_disabled";
+  agentJobs?: string[];       // code xếp hàng cho agent trình duyệt trên máy Long (bảng browser_jobs)
 }
 
 export interface VerifyCtx {
