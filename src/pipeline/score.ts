@@ -9,6 +9,7 @@ export function score({ c, secondSource = false, verifyMethod, today = new Date(
   : { score: number; parts: Record<string, number>; review?: string } {
   if (c.source === "exclusive" || c.status === "user_provided") return { score: 1, parts: { exclusive: 1 } };
   if (c.ends && c.ends < today) return { score: 0, parts: { expired: 0 } };
+  if (c.status === "coupons_disabled" && c.kind === "code") return { score: 0, parts: { coupons_disabled: 0 } };
   if (c.status === "cart_failed") {
     const conditional = c.first_order_only || c.min_order !== null || c.product !== null;
     return { score: 0, parts: { cart_failed: 0 }, review: c.source === "brand_site" || conditional ? "cart_failed_needs_review" : undefined };

@@ -3,6 +3,7 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { Candidate, Offer } from "../schema.js";
 import type { Page } from "../pipeline/collect-pages.js";
 import * as t from "./schema.js";
+import type { CodeCheck } from "../pipeline/verify/types.js";
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof t>;
 
@@ -24,6 +25,7 @@ export interface Store {
   getBrand(domain: string): Promise<BrandRow | null>;
   saveBrand(b: BrandRow): Promise<void>;
   saveCandidates(runId: string, domain: string, cands: Candidate[], dropped: { c: Candidate; reason: string }[]): Promise<void>;
+  saveVerifications(runId: string, domain: string, checks: CodeCheck[]): Promise<void>;
   saveOffers(domain: string, offers: (Offer & { published: boolean })[], threshold: number): Promise<void>;
 }
 
@@ -85,6 +87,17 @@ export function pgStore(db: Db): Store {
         ...dropped.map(d => ({ runId, domain, ...candCols(d.c), dropped: d.reason }))];
       if (rows.length) await db.insert(t.candidates).values(rows);
     },
+    async saveVerifications(runId, domain, checks) {
+      for (const k of checks) {
+        const [cand] = await db.select({ id: t.candidates.id }).from(t.candidates)
+          .where(and(eq(t.candidates.runId, runId), eq(t.candidates.domain, domain), eq(sql`upper(${t.candidates.code})`, k.code.toUpperCase())))
+          .orderBy(desc(t.candidates.id)).limit(1);
+        if (!cand) continue;
+        await db.insert(t.verifications).values({ candidateId: cand.id, method: k.method, result: k.result, currency: k.currency ?? null,
+          cartTotalBefore: k.totalBefore ?? null, cartTotalAfter: k.totalAfter ?? null,
+          message: [k.reason, k.message].filter(Boolean).join(": ") || null });
+      }
+    },
     async saveOffers(domain, offers, threshold) {
       await db.delete(t.offerScores).where(sql`${t.offerScores.offerId} in (select id from offers where domain = ${domain})`);
       await db.delete(t.offers).where(eq(t.offers.domain, domain));
@@ -115,6 +128,7 @@ export function memoryStore(seed: { exclusive?: Record<string, Candidate[]> } = 
     async getBrand(d) { return (saved.brands as BrandRow[]).findLast(b => b.domain === d) ?? null; },
     async saveBrand(b) { saved.brands!.push(b); },
     async saveCandidates(_r, d, cands) { last.set(d, cands); saved.candidates!.push(...cands); },
+    async saveVerifications(_r, _d, checks) { (saved.verifications ??= []).push(...checks); },
     async saveOffers(_d, offers) { saved.offers!.push(...offers); },
   };
 }

@@ -10,6 +10,9 @@ import { score } from "./score.js";
 import { selectOffers } from "./select.js";
 import { makeTitle } from "./title.js";
 import { modelTitle } from "./title-model.js";
+import { get as httpGet } from "../net/http.js";
+import { verifyAll } from "./verify/index.js";
+import type { VerifyOutcome } from "./verify/types.js";
 
 export interface BrandResult {
   link: string;
@@ -39,9 +42,22 @@ export async function runBrand(link: string, deps: ResearchDeps = {}): Promise<B
   if (r.reusedOffers) review.push("pages unchanged, reused last offers");
   if (!d.market) review.push("market missing, offers held");
 
+  let cands = r.candidates;
+  let verified: VerifyOutcome | null = null;
+  if (c.verify.enabled && d.market) {
+    try {
+      const v = await verifyAll(d.domain, d.platform as never, d.market, cands, deps.fetcher ?? httpGet);
+      cands = v.cands; verified = v.outcome;
+      if (v.outcome.blocked) review.push(`cart test stopped: ${v.outcome.blocked}; try again next run`);
+      if (v.outcome.cartLeft) review.push("cart_not_cleared: one test cart left on the store");
+      if (v.outcome.brandStatus) review.push("store has coupons disabled: codes dropped, deals kept");
+      for (const k of v.outcome.checks) if (k.reason === "market_mismatch") { review.push(`cart currency ${k.currency} does not match market ${d.market}`); break; }
+    } catch (e) { review.push(`verify_failed: ${String(e)}`); }
+  }
+
   const offers: Offer[] = [];
-  for (const { c: cand, sources } of dedupe(r.candidates)) {
-    const s = score({ c: cand, secondSource: sources.size > 1 });
+  for (const { c: cand, sources } of dedupe(cands)) {
+    const s = score({ c: cand, secondSource: sources.size > 1, verifyMethod: "api" });
     if (s.review) review.push(`${cand.code ?? cand.discount_type}: ${s.review}`);
     let title = makeTitle(cand, d.market);
     if (!title) title = await modelTitle(cand, d.market, gw, r.ctx).catch(() => null);
@@ -61,7 +77,8 @@ export async function runBrand(link: string, deps: ResearchDeps = {}): Promise<B
       product: x.offer.product, first_order_only: x.offer.first_order_only, ends: null, target_url: null,
       source: "brand_site" as const, status: "brand_display" as const,
       evidence: { url: `https://${d.domain}/`, quote: x.offer.quote.slice(0, 400), fetched_at: new Date().toISOString() } } }));
-    await store.saveCandidates(r.ctx.runId, d.domain, r.candidates, droppedAsCands);
+    await store.saveCandidates(r.ctx.runId, d.domain, cands, droppedAsCands);
+    if (verified) await store.saveVerifications(r.ctx.runId, d.domain, verified.checks);
     await store.saveOffers(d.domain, [...published.map(o => ({ ...o, published: true })), ...held.map(o => ({ ...o, published: false }))], c.publish_threshold);
   } catch (e) { review.push(`save_failed: ${String(e)}`); }
 

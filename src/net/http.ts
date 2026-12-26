@@ -24,6 +24,7 @@ export interface GetOptions {
   method?: "GET" | "POST";
   body?: string;
   contentType?: string;
+  headers?: Record<string, string>;
   fetchImpl?: typeof fetch; // cho test
 }
 
@@ -35,6 +36,7 @@ async function once(u: URL, opts: GetOptions, method: string, body: string | und
   return limiterFor(u.host, c.per_domain_rps).schedule(async () => {
     const headers: Record<string, string> = { "user-agent": c.user_agent, accept: opts.accept ?? "*/*" };
     if (opts.contentType && body !== undefined) headers["content-type"] = opts.contentType;
+    Object.assign(headers, opts.headers ?? {});
     if (opts.jar) {
       const cookie = await opts.jar.getCookieString(u.href);
       if (cookie) headers.cookie = cookie;
