@@ -1,0 +1,54 @@
+import { CookieJar } from "tough-cookie";
+import { get as httpGet } from "../net/http.js";
+import { pickLogo, pickName } from "./brand-info.js";
+import { collectPages, type Page } from "./collect-pages.js";
+import { decideBrandType, decideMarketWithDomain } from "./decide.js";
+import { probe, type Fetcher } from "./probe.js";
+import { resolveLink } from "./resolve-link.js";
+
+export interface BrandDraft {
+  domain: string;
+  affiliate_link: string;
+  platform: string;
+  currency: string | null;
+  presentment_currency: string | null;
+  market: string | null;
+  brand_type: "dtc" | "saas" | null;
+  brand: string | null;
+  logo: string | null;
+  evidence: Record<string, { url: string; quote: string; source?: string }>;
+  notes: string[];
+  pages: Page[];
+}
+
+export type StepResult = { ok: true; draft: BrandDraft } | { ok: false; review: string; link: string };
+
+/** C2 bước 1–5: domain, nền tảng, tiền tệ, market, brand_type, tên, logo, trang có offer. Không gọi model. */
+export async function brandStep(link: string, fetcher: Fetcher = httpGet): Promise<StepResult> {
+  const r = resolveLink(link);
+  if ("needs_domain" in r) return { ok: false, review: `needs_domain (${r.network}): ${r.reason}`, link };
+  const jar = new CookieJar();
+  const p = await probe(r.domain, jar, fetcher);
+  const notes: string[] = [];
+  if (p.status >= 400) notes.push(`home_status_${p.status}`);
+  const m = decideMarketWithDomain(p.currency, p);
+  if (!m.market) notes.push("market_unknown");
+  const bt = decideBrandType(p);
+  if (!bt) notes.push("brand_type_unknown");
+  const name = pickName(p);
+  const logo = await pickLogo(p, jar, fetcher);
+  if (logo.note) notes.push(logo.note);
+  const pages = await collectPages(p, jar, fetcher);
+  if (pages.some(x => x.jsRendered)) notes.push("js_rendered_page");
+  const evidence: BrandDraft["evidence"] = { market: { url: p.home, quote: m.reason } };
+  if (name) evidence.brand = { url: name.url, quote: name.quote, source: name.source };
+  if (logo.logo) evidence.logo = { url: logo.logo.url, quote: logo.logo.quote, source: logo.logo.source };
+  return {
+    ok: true,
+    draft: {
+      domain: r.domain, affiliate_link: link, platform: p.platform, currency: p.currency,
+      presentment_currency: p.presentmentCurrency, market: m.market, brand_type: bt,
+      brand: name?.value ?? null, logo: logo.logo?.value ?? null, evidence, notes, pages,
+    },
+  };
+}

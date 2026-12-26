@@ -1,21 +1,42 @@
 import { loadConfig } from "./config.js";
+import { probeFixtures } from "./eval/probe-fixtures.js";
 import { log } from "./log.js";
+import { brandStep } from "./pipeline/brand-step.js";
 
-const [cmd] = process.argv.slice(2);
+const [cmd, arg] = process.argv.slice(2);
 
-switch (cmd) {
-  case "check-config": {
-    const c = loadConfig();
-    log.info({ concurrency: c.concurrency, per_domain_rps: c.per_domain_rps, publish_threshold: c.publish_threshold }, "config ok");
-    break;
+async function main() {
+  switch (cmd) {
+    case "check-config": {
+      const c = loadConfig();
+      log.info({ concurrency: c.concurrency, per_domain_rps: c.per_domain_rps, publish_threshold: c.publish_threshold }, "config ok");
+      return;
+    }
+    case "brand": {
+      if (!arg) throw new Error("usage: pnpm harness brand <affiliate_link>");
+      const r = await brandStep(arg);
+      if (!r.ok) { console.log(JSON.stringify(r, null, 2)); return; }
+      const { pages, ...d } = r.draft;
+      console.log(JSON.stringify({ ...d, pages: pages.map(p => ({ url: p.url, kind: p.kind, chars: p.text.length, jsRendered: p.jsRendered })) }, null, 2));
+      return;
+    }
+    case "probe-fixtures": {
+      const rows = await probeFixtures(arg);
+      console.table(rows.map(r => ({ domain: r.domain, platform: r.platform, currency: r.currency, market: `${r.market}/${r.expectedMarket}`,
+        brand_type: `${r.brandType}/${r.expectedBrandType}`, brand: r.brand, ok: r.ok, notes: r.notes.join(",") })));
+      console.log(`${rows.filter(r => r.ok).length}/${rows.length} match gold`);
+      return;
+    }
+    case "run":
+    case "export":
+    case "eval":
+      log.error({ cmd }, "not implemented yet (C3-C4)");
+      process.exitCode = 2;
+      return;
+    default:
+      console.log("usage: pnpm harness check-config | brand <link> | probe-fixtures [dir] | run | export | eval");
+      process.exitCode = cmd ? 1 : 0;
   }
-  case "run":
-  case "export":
-  case "eval":
-    log.error({ cmd }, "not implemented yet (C2-C4)");
-    process.exitCode = 2;
-    break;
-  default:
-    console.log("usage: pnpm harness check-config | run | export | eval");
-    process.exitCode = cmd ? 1 : 0;
 }
+
+main().catch(e => { log.error({ err: String(e) }, "failed"); process.exitCode = 1; });
