@@ -1,11 +1,15 @@
 import { cfg } from "../config.js";
+import { memoryStore } from "../db/store.js";
 import type { BrandOut } from "../export/csv.js";
+import { makeGateway } from "../llm/gateway.js";
+import { memorySink } from "../db/sink.js";
 import type { Offer } from "../schema.js";
 import { dedupe } from "./dedupe.js";
-import { research, type ResearchResult } from "./research.js";
+import { research, type ResearchDeps, type ResearchResult } from "./research.js";
 import { score } from "./score.js";
 import { selectOffers } from "./select.js";
 import { makeTitle } from "./title.js";
+import { modelTitle } from "./title-model.js";
 
 export interface BrandResult {
   link: string;
@@ -14,33 +18,56 @@ export interface BrandResult {
   held: Offer[];
   review: string[];
   costUsd: number;
+  llmCalls: number;
 }
 
-/** Chạy một link qua C2–C4: research, khử trùng, chấm điểm, title, chọn offer. Lỗi ở một bước ghi vào review, không dừng cả lô. */
-export async function runBrand(link: string, deps: Parameters<typeof research>[1] = {}): Promise<BrandResult> {
+/** Chạy một link qua C2–C4 và lưu vào store. Lỗi ở một bước ghi vào review, không dừng cả lô. */
+export async function runBrand(link: string, deps: ResearchDeps = {}): Promise<BrandResult> {
   const c = cfg();
+  const store = deps.store ?? memoryStore();
+  const llm: Parameters<typeof memorySink>[0] = [];
+  const keep = memorySink(llm);
+  const sink = async (x: Parameters<typeof keep>[0]) => { await keep(x); await deps.sink?.(x); };
+  const gw = deps.gateway ?? makeGateway({ sink });
   let r: ResearchResult;
-  try { r = await research(link, deps); }
-  catch (e) { return { link, brand: null, published: [], held: [], review: [`error: ${String(e)}`], costUsd: 0 }; }
-  const costUsd = r.llm.reduce((a, x) => a + x.costUsd, 0);
-  if (!r.draft) return { link, brand: null, published: [], held: [], review: r.review, costUsd };
+  try { r = await research(link, { ...deps, store, gateway: gw }); }
+  catch (e) { return { link, brand: null, published: [], held: [], review: [`error: ${String(e)}`], costUsd: 0, llmCalls: 0 }; }
+  const costUsd = [...llm, ...r.llm].reduce((a, x) => a + x.costUsd, 0);
+  if (!r.draft || !r.ctx) return { link, brand: null, published: [], held: [], review: r.review, costUsd, llmCalls: 0 };
   const d = r.draft;
   const review = [...r.review];
+  if (r.reusedOffers) review.push("pages unchanged, reused last offers");
   if (!d.market) review.push("market missing, offers held");
+
   const offers: Offer[] = [];
   for (const { c: cand, sources } of dedupe(r.candidates)) {
     const s = score({ c: cand, secondSource: sources.size > 1 });
     if (s.review) review.push(`${cand.code ?? cand.discount_type}: ${s.review}`);
-    const title = makeTitle(cand, d.market);
+    let title = makeTitle(cand, d.market);
+    if (!title) title = await modelTitle(cand, d.market, gw, r.ctx).catch(() => null);
     if (!title) { review.push(`title_needed: ${cand.evidence.quote.slice(0, 80)}`); continue; }
     offers.push({ ...cand, title, exclusive: cand.source === "exclusive", score: s.score });
   }
-  const { published, held } = d.market && d.brand_type && d.categories.length
-    ? selectOffers(offers, c.publish_threshold, c.max_offers, c.max_codes) : { published: [], held: offers };
+  const ready = Boolean(d.market && d.brand_type && d.categories.length);
+  const { published, held } = ready ? selectOffers(offers, c.publish_threshold, c.max_offers, c.max_codes) : { published: [], held: offers };
   if (published.length < c.min_offers) review.push(`only ${published.length} offers published, need ${c.min_offers}`);
+
+  try {
+    await store.saveBrand({ domain: d.domain, brand: d.brand ?? d.domain, affiliateLink: d.affiliate_link, platform: d.platform,
+      currency: d.currency, market: d.market, brandType: d.brand_type, logo: d.logo, about: d.about, categories: d.categories,
+      evidence: d.evidence, notes: review });
+    const droppedAsCands = r.dropped.map(x => ({ reason: x.reason, c: {
+      kind: x.offer.kind, code: x.offer.code, discount_type: x.offer.discount_type, value: x.offer.value, min_order: x.offer.min_order,
+      product: x.offer.product, first_order_only: x.offer.first_order_only, ends: null, target_url: null,
+      source: "brand_site" as const, status: "brand_display" as const,
+      evidence: { url: `https://${d.domain}/`, quote: x.offer.quote.slice(0, 400), fetched_at: new Date().toISOString() } } }));
+    await store.saveCandidates(r.ctx.runId, d.domain, r.candidates, droppedAsCands);
+    await store.saveOffers(d.domain, [...published.map(o => ({ ...o, published: true })), ...held.map(o => ({ ...o, published: false }))], c.publish_threshold);
+  } catch (e) { review.push(`save_failed: ${String(e)}`); }
+
   const brand: BrandOut | null = d.market && d.brand_type ? {
     brand: d.brand ?? d.domain, market: d.market, brand_type: d.brand_type, categories: d.categories, domain: d.domain,
-    affiliate_link: d.affiliate_link, logo: d.logo, about: d.about,
+    affiliate_link: d.affiliate_link, logo: d.logo, about: d.about, existing: d.existing,
   } : null;
-  return { link, brand, published, held, review, costUsd };
+  return { link, brand, published, held, review, costUsd, llmCalls: r.ctx.llmCalls };
 }

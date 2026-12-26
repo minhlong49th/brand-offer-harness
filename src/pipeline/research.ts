@@ -1,36 +1,66 @@
+import { cfg } from "../config.js";
 import { memorySink } from "../db/sink.js";
-import { makeGateway, type CallSink, type Gateway, type LlmCallRecord } from "../llm/gateway.js";
+import { memoryStore, type Store } from "../db/store.js";
+import { makeGateway, type CallSink, type Gateway, type LlmCallRecord, type LlmCtx } from "../llm/gateway.js";
 import { get as httpGet } from "../net/http.js";
+import type { Candidate } from "../schema.js";
 import { aboutSource, writeAbout } from "./about.js";
 import { brandStep, type BrandDraft } from "./brand-step.js";
 import { pickCategories } from "./categories.js";
 import { extractOffers, type Dropped } from "./extract-offers.js";
 import type { Fetcher } from "./probe.js";
-import type { Candidate } from "../schema.js";
 
 export interface ResearchResult {
-  draft?: Omit<BrandDraft, "pages"> & { about: string | null; categories: string[] };
+  draft?: Omit<BrandDraft, "pages"> & { about: string | null; categories: string[]; existing: boolean };
   candidates: Candidate[];
   dropped: Dropped[];
   review: string[];
   llm: LlmCallRecord[];
+  ctx?: LlmCtx;
+  reusedOffers: boolean;
 }
 
-/** C2 + C3 cho một link: thông tin brand, about, categories, offer trích từ site brand. Chưa thử giỏ, chưa chấm điểm. */
-export async function research(link: string, opts: { fetcher?: Fetcher; gateway?: Gateway; sink?: CallSink; runId?: string } = {}): Promise<ResearchResult> {
+export interface ResearchDeps { fetcher?: Fetcher; gateway?: Gateway; sink?: CallSink; runId?: string; store?: Store }
+
+/**
+ * C2 + C3 cho một link. Brand đã có trong DB thì giữ about và categories cũ, không gọi model lại.
+ * Trang không đổi hash và skip_if_unchanged bật thì dùng lại ứng viên lần trước. Code độc quyền của Long luôn được thêm.
+ */
+export async function research(link: string, deps: ResearchDeps = {}): Promise<ResearchResult> {
   const llm: LlmCallRecord[] = [];
-  const gw = opts.gateway ?? makeGateway({ sink: opts.sink ?? memorySink(llm) });
-  const step = await brandStep(link, opts.fetcher ?? httpGet);
-  if (!step.ok) return { candidates: [], dropped: [], review: [step.review], llm };
+  const store = deps.store ?? memoryStore();
+  const gw = deps.gateway ?? makeGateway({ sink: deps.sink ?? memorySink(llm) });
+  const step = await brandStep(link, deps.fetcher ?? httpGet);
+  if (!step.ok) return { candidates: [], dropped: [], review: [step.review], llm, reusedOffers: false };
   const { pages, ...d } = step.draft;
-  const ctx = { runId: opts.runId ?? `cli-${Date.now()}`, domain: d.domain, llmCalls: 0 };
+  const ctx: LlmCtx = { runId: deps.runId ?? `cli-${Date.now()}`, domain: d.domain, llmCalls: 0 };
   const review = [...d.notes];
-  const home = pages[0]!;
   const brand = d.brand ?? d.domain;
-  const ab = await writeAbout(brand, aboutSource(null, home.text), gw, ctx);
-  if (!ab.about) review.push(`about_failed: ${ab.issues.join("; ")}`);
-  const categories = d.brand_type ? await pickCategories(d.brand_type, brand, ab.about, [], gw, ctx) : [];
+  const existing = await store.getBrand(d.domain);
+
+  let about: string | null = existing?.about ?? null;
+  let categories: string[] = existing?.categories ?? [];
+  if (!existing) {
+    const ab = await writeAbout(brand, aboutSource(null, pages[0]!.text), gw, ctx).catch(e => ({ about: null, issues: [String(e)] }));
+    about = ab.about;
+    if (!about) review.push(`about_failed: ${ab.issues.join("; ")}`);
+    if (d.brand_type) categories = await pickCategories(d.brand_type, brand, about, [], gw, ctx).catch(() => []);
+  }
   if (!categories.length) review.push("categories_missing");
-  const ex = await extractOffers(pages, d.currency, gw, ctx);
-  return { draft: { ...d, about: ab.about, categories }, candidates: ex.candidates, dropped: ex.dropped, review, llm };
+
+  const changed = await store.changedPages(d.domain, pages);
+  let candidates: Candidate[] = [];
+  let dropped: Dropped[] = [];
+  let reusedOffers = false;
+  if (!changed.length && cfg().skip_if_unchanged) {
+    candidates = await store.lastCandidates(d.domain);
+    reusedOffers = true;
+  } else {
+    try {
+      const ex = await extractOffers(pages, d.currency, gw, ctx);
+      candidates = ex.candidates; dropped = ex.dropped;
+    } catch (e) { review.push(`extract_failed: ${String(e)}`); }
+  }
+  candidates.push(...await store.exclusiveCodes(d.domain));
+  return { draft: { ...d, about, categories, existing: Boolean(existing) }, candidates, dropped, review, llm, ctx, reusedOffers };
 }
