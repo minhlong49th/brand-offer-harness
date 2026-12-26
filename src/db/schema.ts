@@ -23,6 +23,10 @@ export const brands = pgTable("brands", {
   categories: jsonb("categories").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   evidence: jsonb("evidence").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
   notes: jsonb("notes").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  // Hàng duyệt (C7): Long sửa market, brand_type, categories, about, logo trong NocoDB rồi đặt reviewed = true; lần chạy sau giữ giá trị đó.
+  needsReview: boolean("needs_review").notNull().default(false),
+  reviewReasons: jsonb("review_reasons").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  reviewed: boolean("reviewed").notNull().default(false),
   lastRunAt: timestamp("last_run_at", { withTimezone: true }),
 });
 
@@ -78,8 +82,18 @@ export const offers = pgTable("offers", {
   exclusive: boolean("exclusive").notNull().default(false),
   score: real("score").notNull(),
   published: boolean("published").notNull().default(false),
+  // Một dòng cho mỗi offer của brand qua mọi lần chạy, để quyết định của Long trong NocoDB không mất.
+  offerKey: text("offer_key").notNull(),
+  active: boolean("active").notNull().default(true),        // còn thấy ở lần chạy gần nhất
+  needsReview: boolean("needs_review").notNull().default(false),
+  reviewReasons: jsonb("review_reasons").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  decision: text("decision"),                                // approve | reject, Long đặt trong NocoDB
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  decidedSourceSha: text("decided_source_sha"),              // reject giữ tới khi trang nguồn đổi
+  sourceSha: text("source_sha"),
+  firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, t => [index("offers_domain_idx").on(t.domain)]);
+}, t => [index("offers_domain_idx").on(t.domain), uniqueIndex("offers_domain_key_idx").on(t.domain, t.offerKey)]);
 
 export const llmCalls = pgTable("llm_calls", {
   id: serial("id").primaryKey(),
@@ -120,7 +134,11 @@ export const browserJobs = pgTable("browser_jobs", {
 export const offerScores = pgTable("offer_scores", {
   id: serial("id").primaryKey(),
   offerId: integer("offer_id").notNull().references(() => offers.id),
+  runId: text("run_id"),
   score: real("score").notNull(),
+  parts: jsonb("parts").$type<Record<string, number>>().notNull().default(sql`'{}'::jsonb`),
+  source: text("source"),
+  verifyStatus: text("verify_status"),
   threshold: real("threshold").notNull(),
   published: boolean("published").notNull(),
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
@@ -129,14 +147,16 @@ export const offerScores = pgTable("offer_scores", {
 export const offerOutcomes = pgTable("offer_outcomes", {
   id: serial("id").primaryKey(),
   offerId: integer("offer_id").notNull().references(() => offers.id),
-  outcome: text("outcome").notNull(), // works | broken
+  outcome: text("outcome").notNull(), // works | broken | gone
   source: text("source").notNull(), // cart_recheck | long_review | gone_from_source | aggregator_report
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const thresholdHistory = pgTable("threshold_history", {
   id: serial("id").primaryKey(),
+  oldThreshold: real("old_threshold"),
   threshold: real("threshold").notNull(),
+  scoring: jsonb("scoring").$type<Record<string, unknown>>(),
   reason: text("reason").notNull(),
   decidedBy: text("decided_by").notNull().default("long"),
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),

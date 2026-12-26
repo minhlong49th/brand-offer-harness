@@ -33,6 +33,7 @@ export async function runBatch(src: string, outDir = `eval/runs/${new Date().toI
   const store: Store = pg?.store ?? memoryStore();
   if (!pg) log.warn("no DATABASE_URL: results are kept in memory only for this run");
   await store.startRun(runId, links.length);
+  if (await store.noteScoring(cfg().publish_threshold, { ...cfg().scoring })) log.info("publish_threshold or scoring changed: recorded in threshold_history");
   const results: BrandResult[] = await pool(links, cfg().concurrency, async l => {
     const r = await runBrand(l, { store, runId, sink: pg?.sink, ...(driver ? { driver } : {}) });
     log.info({ link: l, published: r.published.length, review: r.review.length, cost: r.costUsd }, "brand done");

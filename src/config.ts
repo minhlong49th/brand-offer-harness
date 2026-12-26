@@ -13,6 +13,15 @@ export const HarnessConfig = z.object({
   max_offers: z.number().int().min(1),
   max_codes: z.number().int().min(0),
   publish_threshold: z.number().min(0).max(1),
+  scoring: z.object({
+    source: z.object({ exclusive: z.number().min(0).max(1), brand_site: z.number().min(0).max(1), tenereteam: z.number().min(0).max(1),
+      hotdeals: z.number().min(0).max(1), topup: z.number().min(0).max(1) }),
+    cart_ok_api: z.number().min(0).max(1),
+    cart_ok_browser_agent: z.number().min(0).max(1),
+    second_source: z.number().min(0).max(1),
+    fresh: z.number().min(0).max(1),
+    fresh_hours: z.number().positive(),
+  }),
   recheck_days: z.number().int().min(1),
   skip_if_unchanged: z.boolean(),
   llm: z.object({ max_input_chars: z.number().int().min(1000), max_calls_per_brand: z.number().int().min(1) }),
@@ -59,3 +68,5 @@ export function loadConfig(path = process.env.HARNESS_CONFIG ?? "config/harness.
 
 let cached: HarnessConfig | undefined;
 export const cfg = (): HarnessConfig => (cached ??= loadConfig());
+/** Cho test: đọc lại harness.yaml ở lần gọi cfg() kế tiếp. */
+export const _resetConfig = () => { cached = undefined; };

@@ -27,6 +27,11 @@ export interface BrandResult {
   llmCalls: number;
 }
 
+const strip = (o: Offer & { published?: boolean; parts?: unknown; reviewReasons?: unknown }): Offer => {
+  const { published: _p, parts: _s, reviewReasons: _r, ...rest } = o;
+  return rest;
+};
+
 /** Chạy một link qua C2–C4 và lưu vào store. Lỗi ở một bước ghi vào review, không dừng cả lô. */
 export async function runBrand(link: string, deps: ResearchDeps = {}): Promise<BrandResult> {
   const c = cfg();
@@ -77,22 +82,42 @@ export async function runBrand(link: string, deps: ResearchDeps = {}): Promise<B
   }
 
   const offers: Offer[] = [];
+  const meta = new Map<Offer, { parts: Record<string, number>; reasons: string[] }>();
   for (const { c: cand, sources } of dedupe(cands)) {
     const s = score({ c: cand, secondSource: sources.size > 1, verifyMethod: "api" });
     if (s.review) review.push(`${cand.code ?? cand.discount_type}: ${s.review}`);
+    const reasons: string[] = [];
+    if (s.review) reasons.push("cart_failed");
+    if (cand.status === "hint_only") reasons.push("hint_only");
+    if (cand.status === "unverifiable") reasons.push("unverifiable");
     let title = makeTitle(cand, d.market);
-    if (!title) title = await modelTitle(cand, d.market, gw, r.ctx).catch(() => null);
+    if (!title) { title = await modelTitle(cand, d.market, gw, r.ctx).catch(() => null); if (title) reasons.push("title_by_model"); }
     if (!title) { review.push(`title_needed: ${cand.evidence.quote.slice(0, 80)}`); continue; }
-    offers.push({ ...cand, title, exclusive: cand.source === "exclusive", score: s.score });
+    const o: Offer = { ...cand, title, exclusive: cand.source === "exclusive", score: s.score };
+    offers.push(o);
+    meta.set(o, { parts: s.parts, reasons });
   }
   const ready = Boolean(d.market && d.brand_type && d.categories.length);
-  const { published, held } = ready ? selectOffers(offers, c.publish_threshold, c.max_offers, c.max_codes) : { published: [], held: offers };
-  if (published.length < c.min_offers) review.push(`only ${published.length} offers published, need ${c.min_offers}`);
+  let { published, held } = ready ? selectOffers(offers, c.publish_threshold, c.max_offers, c.max_codes) : { published: [], held: offers };
+  const brandReasons: string[] = [];
+  if (!d.market) brandReasons.push("market_unknown");
+  if (!d.brand_type) brandReasons.push("brand_type_unknown");
+
+  try {
+    const scored = [...published.map(o => ({ o, pub: true })), ...held.map(o => ({ o, pub: false }))]
+      .map(({ o, pub }) => ({ ...o, published: pub, parts: meta.get(o)?.parts ?? {}, reviewReasons: meta.get(o)?.reasons ?? [] }));
+    // Quyết định của Long trong NocoDB (approve hoặc reject) được áp ở đây, nên CSV xuất ra theo quyết định đó.
+    const saved = await store.saveOffers(r.ctx.runId, d.domain, scored, c.publish_threshold);
+    published = saved.published.map(strip); held = saved.held.map(strip);
+    if (saved.approved) review.push(`${saved.approved} offers kept as approved in review`);
+    if (saved.rejected) review.push(`${saved.rejected} offers kept as rejected in review`);
+  } catch (e) { review.push(`save_offers_failed: ${String(e)}`); }
+  if (published.length < c.min_offers) { review.push(`only ${published.length} offers published, need ${c.min_offers}`); brandReasons.push("few_offers"); }
 
   try {
     await store.saveBrand({ domain: d.domain, brand: d.brand ?? d.domain, affiliateLink: d.affiliate_link, platform: d.platform,
       currency: d.currency, market: d.market, brandType: d.brand_type, logo: d.logo, about: d.about, categories: d.categories,
-      evidence: d.evidence, notes: review });
+      evidence: d.evidence, notes: review, needsReview: brandReasons.length > 0, reviewReasons: brandReasons });
     const droppedAsCands = r.dropped.map(x => ({ reason: x.reason, c: {
       kind: x.offer.kind, code: x.offer.code, discount_type: x.offer.discount_type, value: x.offer.value, min_order: x.offer.min_order,
       product: x.offer.product, first_order_only: x.offer.first_order_only, ends: null, target_url: null,
@@ -101,7 +126,6 @@ export async function runBrand(link: string, deps: ResearchDeps = {}): Promise<B
     await store.saveCandidates(r.ctx.runId, d.domain, cands, droppedAsCands);
     if (verified) await store.saveVerifications(r.ctx.runId, d.domain, verified.checks);
     if (verified?.agentJobs?.length) await store.queueBrowserJobs(r.ctx.runId, d.domain, verified.agentJobs);
-    await store.saveOffers(d.domain, [...published.map(o => ({ ...o, published: true })), ...held.map(o => ({ ...o, published: false }))], c.publish_threshold);
   } catch (e) { review.push(`save_failed: ${String(e)}`); }
 
   const brand: BrandOut | null = d.market && d.brand_type ? {

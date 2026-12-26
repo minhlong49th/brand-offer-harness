@@ -4,6 +4,17 @@ import type { Candidate, Offer } from "../schema.js";
 import type { Page } from "../pipeline/collect-pages.js";
 import * as t from "./schema.js";
 import type { CodeCheck } from "../pipeline/verify/types.js";
+import { createHash } from "node:crypto";
+import { offerKey } from "../pipeline/score.js";
+
+/** Offer kèm thông tin chấm điểm và lý do duyệt, trước khi áp quyết định của Long. */
+export type ScoredOffer = Offer & { published: boolean; parts: Record<string, number>; reviewReasons: string[] };
+/** Kết quả sau khi áp quyết định của Long: approve thì đăng với giá trị Long sửa, reject thì giữ lại tới khi trang nguồn đổi. */
+export interface SavedOffers { published: Offer[]; held: Offer[]; approved: number; rejected: number }
+
+/** JSON có khóa đã sắp, vì jsonb của Postgres đổi thứ tự khóa. */
+const stable = (v: unknown): string => JSON.stringify(v, (_k, x) => x && typeof x === "object" && !Array.isArray(x)
+  ? Object.fromEntries(Object.entries(x as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))) : x);
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof t>;
 
@@ -11,6 +22,7 @@ export interface BrandRow {
   domain: string; brand: string; affiliateLink: string; platform: string; currency: string | null; market: string | null;
   brandType: string | null; logo: string | null; about: string | null; categories: string[];
   evidence: Record<string, unknown>; notes: string[];
+  needsReview?: boolean; reviewReasons?: string[]; reviewed?: boolean;
 }
 
 /** Chỗ lưu dùng chung cho pipeline. Bản Postgres ghi thật; bản bộ nhớ cho CLI chạy thử và test. */
@@ -27,7 +39,9 @@ export interface Store {
   saveCandidates(runId: string, domain: string, cands: Candidate[], dropped: { c: Candidate; reason: string }[]): Promise<void>;
   saveVerifications(runId: string, domain: string, checks: CodeCheck[]): Promise<void>;
   queueBrowserJobs(runId: string, domain: string, codes: string[]): Promise<void>;
-  saveOffers(domain: string, offers: (Offer & { published: boolean })[], threshold: number): Promise<void>;
+  saveOffers(runId: string, domain: string, offers: ScoredOffer[], threshold: number): Promise<SavedOffers>;
+  /** Ghi vào threshold_history khi publish_threshold hoặc trọng số trong harness.yaml khác lần ghi trước. */
+  noteScoring(threshold: number, scoring: Record<string, unknown>): Promise<boolean>;
 }
 
 const toCandidate = (r: typeof t.candidates.$inferSelect | typeof t.offers.$inferSelect): Candidate => ({
@@ -77,11 +91,17 @@ export function pgStore(db: Db): Store {
       const [r] = await db.select().from(t.brands).where(eq(t.brands.domain, domain));
       if (!r?.lastRunAt) return null;
       return { domain: r.domain, brand: r.brand, affiliateLink: r.affiliateLink, platform: r.platform, currency: r.currency, market: r.market,
-        brandType: r.brandType, logo: r.logo, about: r.about, categories: r.categories, evidence: r.evidence, notes: r.notes };
+        brandType: r.brandType, logo: r.logo, about: r.about, categories: r.categories, evidence: r.evidence, notes: r.notes,
+        needsReview: r.needsReview, reviewReasons: r.reviewReasons, reviewed: r.reviewed };
     },
     async saveBrand(b) {
+      const [old] = await db.select().from(t.brands).where(eq(t.brands.domain, b.domain));
       const v = { ...b, lastRunAt: new Date() };
-      await db.insert(t.brands).values(v).onConflictDoUpdate({ target: t.brands.domain, set: v });
+      // Brand Long đã duyệt: giữ giá trị Long sửa, chỉ cập nhật phần harness tự đo.
+      const set = old?.reviewed
+        ? { platform: b.platform, currency: b.currency, evidence: b.evidence, notes: b.notes, lastRunAt: v.lastRunAt, needsReview: false, reviewReasons: [] }
+        : v;
+      await db.insert(t.brands).values(v).onConflictDoUpdate({ target: t.brands.domain, set });
     },
     async saveCandidates(runId, domain, cands, dropped) {
       const rows = [...cands.map(c => ({ runId, domain, ...candCols(c), dropped: null as string | null })),
@@ -107,14 +127,65 @@ export function pgStore(db: Db): Store {
         if (cand) await db.insert(t.browserJobs).values({ candidateId: cand.id, domain, code });
       }
     },
-    async saveOffers(domain, offers, threshold) {
-      await db.delete(t.offerScores).where(sql`${t.offerScores.offerId} in (select id from offers where domain = ${domain})`);
-      await db.delete(t.offers).where(eq(t.offers.domain, domain));
+    async saveOffers(runId, domain, offers, threshold) {
+      const now = new Date();
+      const existing = await db.select().from(t.offers).where(eq(t.offers.domain, domain));
+      const byKey = new Map(existing.map(r => [r.offerKey, r] as const));
+      const shaByUrl = new Map((await db.select().from(t.pages).where(eq(t.pages.domain, domain))).map(p => [p.url, p.sha256] as const));
+      const out: SavedOffers = { published: [], held: [], approved: 0, rejected: 0 };
+      const seen = new Set<string>();
       for (const o of offers) {
-        const [row] = await db.insert(t.offers).values({ domain, ...candCols(o), title: o.title, exclusive: o.exclusive, score: o.score,
-          published: o.published }).returning({ id: t.offers.id });
-        await db.insert(t.offerScores).values({ offerId: row!.id, score: o.score, threshold, published: o.published });
+        const key = offerKey(o);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const src = shaByUrl.get(o.evidence.url) ?? createHash("sha256").update(`${o.evidence.url}\n${o.evidence.quote}`).digest("hex");
+        const ex = byKey.get(key);
+        let decision = ex?.decision ?? null;
+        if (decision === "reject" && ex!.decidedSourceSha && ex!.decidedSourceSha !== src) decision = null;   // trang nguồn đổi: duyệt lại
+        const published = decision === "approve" ? true : decision === "reject" ? false : o.published;
+        const needsReview = decision ? false : o.reviewReasons.length > 0;
+        const harness = { ...candCols(o), title: o.title, exclusive: o.exclusive };
+        let final: Offer = o;
+        let id: number;
+        if (ex) {
+          // approve: giữ giá trị Long sửa trong NocoDB; chỉ cập nhật bằng chứng, điểm và trạng thái thử giỏ.
+          const keep = decision === "approve";
+          await db.update(t.offers).set({ ...(keep ? { evidence: o.evidence, status: o.status } : harness), score: o.score, published, active: true,
+            needsReview, reviewReasons: o.reviewReasons, sourceSha: src, updatedAt: now,
+            ...(decision === null && ex.decision ? { decision: null, decidedAt: null, decidedSourceSha: null } : {}) }).where(eq(t.offers.id, ex.id));
+          id = ex.id;
+          if (keep) final = { ...o, title: ex.title, code: ex.code, discount_type: ex.discountType as Offer["discount_type"], value: ex.value,
+            min_order: ex.minOrder, ends: ex.ends, target_url: ex.targetUrl, exclusive: ex.exclusive };
+          if (ex.decision && ex.decidedAt) {
+            const [had] = await db.select({ id: t.offerOutcomes.id }).from(t.offerOutcomes).where(and(eq(t.offerOutcomes.offerId, ex.id),
+              eq(t.offerOutcomes.source, "long_review"), sql`${t.offerOutcomes.at} >= ${ex.decidedAt.toISOString()}`)).limit(1);
+            if (!had) await db.insert(t.offerOutcomes).values({ offerId: ex.id, outcome: ex.decision === "approve" ? "works" : "broken", source: "long_review" });
+          }
+          if (ex.published && (o.status === "cart_ok" || o.status === "cart_failed"))
+            await db.insert(t.offerOutcomes).values({ offerId: ex.id, outcome: o.status === "cart_ok" ? "works" : "broken", source: "cart_recheck" });
+        } else {
+          const [row] = await db.insert(t.offers).values({ domain, ...harness, score: o.score, published, offerKey: key, active: true,
+            needsReview, reviewReasons: o.reviewReasons, sourceSha: src }).returning({ id: t.offers.id });
+          id = row!.id;
+        }
+        if (decision === "approve") out.approved++;
+        if (decision === "reject") out.rejected++;
+        await db.insert(t.offerScores).values({ offerId: id, runId, score: o.score, parts: o.parts, source: o.source, verifyStatus: o.status, threshold, published });
+        (published ? out.published : out.held).push(final);
       }
+      for (const ex of existing) {
+        if (seen.has(ex.offerKey) || !ex.active) continue;
+        await db.update(t.offers).set({ active: false, published: false, updatedAt: now }).where(eq(t.offers.id, ex.id));
+        if (ex.published) await db.insert(t.offerOutcomes).values({ offerId: ex.id, outcome: "gone", source: "gone_from_source" });
+      }
+      return out;
+    },
+    async noteScoring(threshold, scoring) {
+      const [last] = await db.select().from(t.thresholdHistory).orderBy(desc(t.thresholdHistory.id)).limit(1);
+      if (last && Math.abs(last.threshold - threshold) < 1e-9 && stable(last.scoring) === stable(scoring)) return false;
+      await db.insert(t.thresholdHistory).values({ oldThreshold: last?.threshold ?? null, threshold, scoring,
+        reason: last ? "harness.yaml changed" : "first run", decidedBy: "long" });
+      return true;
     },
   };
 }
@@ -139,6 +210,10 @@ export function memoryStore(seed: { exclusive?: Record<string, Candidate[]> } = 
     async saveCandidates(_r, d, cands) { last.set(d, cands); saved.candidates!.push(...cands); },
     async saveVerifications(_r, _d, checks) { (saved.verifications ??= []).push(...checks); },
     async queueBrowserJobs(_r, domain, codes) { (saved.browserJobs ??= []).push(...codes.map(code => ({ domain, code }))); },
-    async saveOffers(_d, offers) { saved.offers!.push(...offers); },
+    async saveOffers(_r, _d, offers) {
+      saved.offers!.push(...offers);
+      return { published: offers.filter(o => o.published), held: offers.filter(o => !o.published), approved: 0, rejected: 0 };
+    },
+    async noteScoring() { return false; },
   };
 }

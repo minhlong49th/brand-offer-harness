@@ -6,8 +6,8 @@ import { dbSink } from "./sink.js";
 import type { CallSink } from "../llm/gateway.js";
 
 /** Store Postgres khi có DATABASE_URL; trả kèm hàm đóng kết nối. */
-export function openPgStore(url: string): { store: Store; sink: CallSink; close: () => Promise<void> } {
+export function openPgStore(url: string): { store: Store; sink: CallSink; db: Db; close: () => Promise<void> } {
   const client = postgres(url, { max: 5 });
   const db = drizzle(client, { schema }) as unknown as Db;
-  return { store: pgStore(db), sink: dbSink(db), close: () => client.end() };
+  return { store: pgStore(db), sink: dbSink(db), db, close: () => client.end() };
 }

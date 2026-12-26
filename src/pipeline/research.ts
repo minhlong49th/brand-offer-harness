@@ -39,6 +39,13 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
   const review = [...d.notes];
   const brand = d.brand ?? d.domain;
   const existing = await store.getBrand(d.domain);
+  if (existing?.reviewed) {
+    // Long đã duyệt brand này trong NocoDB: dùng giá trị Long sửa thay cho giá trị harness đoán.
+    if (existing.market) d.market = existing.market as typeof d.market;
+    if (existing.brandType) d.brand_type = existing.brandType as typeof d.brand_type;
+    d.brand = existing.brand;
+    if (existing.logo) d.logo = existing.logo;
+  }
 
   let about: string | null = existing?.about ?? null;
   let categories: string[] = existing?.categories ?? [];

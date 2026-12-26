@@ -4,6 +4,10 @@ import { log } from "./log.js";
 import { brandStep } from "./pipeline/brand-step.js";
 import { research } from "./pipeline/research.js";
 import { runBatch } from "./run.js";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { cfg } from "./config.js";
+import { openPgStore } from "./db/client.js";
+import { thresholdReport } from "./report/thresholds.js";
 
 const [cmd, arg] = process.argv.slice(2);
 
@@ -39,12 +43,26 @@ async function main() {
       await runBatch(arg);
       return;
     }
+    case "report": {
+      if (arg !== "thresholds") throw new Error("usage: pnpm harness report thresholds");
+      if (!process.env.DATABASE_URL) throw new Error("report thresholds needs DATABASE_URL");
+      const pg = openPgStore(process.env.DATABASE_URL);
+      try {
+        const r = await thresholdReport(pg.db, cfg());
+        mkdirSync("eval/reports", { recursive: true });
+        const file = `eval/reports/thresholds-${new Date().toISOString().slice(0, 10)}.md`;
+        writeFileSync(file, r.markdown);
+        console.log(r.markdown);
+        log.info({ file }, "threshold report written");
+      } finally { await pg.close(); }
+      return;
+    }
     case "eval":
       log.error({ cmd }, "not implemented yet (C9)");
       process.exitCode = 2;
       return;
     default:
-      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> | eval");
+      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> | report thresholds | eval");
       process.exitCode = cmd ? 1 : 0;
   }
 }
