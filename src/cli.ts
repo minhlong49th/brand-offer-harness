@@ -93,12 +93,16 @@ async function main() {
       try { console.log((await dueLinks(pg.db)).join("\n")); } finally { await pg.close(); }
       return;
     }
-    case "eval":
-      log.error({ cmd }, "not implemented yet (C9)");
-      process.exitCode = 2;
+    case "eval": {
+      if (!arg) throw new Error("usage: pnpm harness eval <eval/runs/<thời điểm>>");
+      const { scoreRun } = await import("./eval/score-run.js");
+      const r = scoreRun(arg);
+      console.log(JSON.stringify(r.summary, null, 2));
+      log.info({ file: `${arg}/eval.md` }, "eval written");
       return;
+    }
     default:
-      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> | report thresholds | api | worker | due | eval");
+      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> | report thresholds | api | worker | due | eval <run dir>");
       process.exitCode = cmd ? 1 : 0;
   }
 }

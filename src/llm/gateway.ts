@@ -1,5 +1,5 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { generateObject, generateText, stepCountIs, type LanguageModel, type ToolSet } from "ai";
+import { generateObject, generateText, stepCountIs, zodSchema, type LanguageModel, type ToolSet } from "ai";
 import type { z } from "zod";
 import { cfg } from "../config.js";
 import { env } from "../env.js";
@@ -28,6 +28,20 @@ const price = (inTok: number, outTok: number) =>
   (inTok * Number(process.env.LLM_PRICE_IN_PER_M ?? 0) + outTok * Number(process.env.LLM_PRICE_OUT_PER_M ?? 0)) / 1_000_000;
 
 /**
+ * Lấy một object JSON từ chữ model trả: bỏ khối ```json, lấy từ dấu { đầu tới } cuối, và gỡ lớp bọc "properties"
+ * mà một số model thêm vào khi thấy JSON Schema.
+ */
+export function parseJsonReply(text: string): unknown {
+  let t = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a < 0 || b < a) throw new Error("reply has no JSON object");
+  t = t.slice(a, b + 1);
+  const v = JSON.parse(t) as Record<string, unknown>;
+  if (v && typeof v === "object" && "properties" in v && Object.keys(v).length <= 3 && typeof v.properties === "object") return v.properties;
+  return v;
+}
+
+/**
  * Một chỗ duy nhất gọi model: ép đầu ra theo Zod, đếm token và chi phí, chặn khi vượt max_calls_per_brand.
  * model và sink được truyền vào để test chạy không cần mạng.
  */
@@ -46,17 +60,36 @@ export function makeGateway(opts: { model?: LanguageModel; modelName?: string; s
       const { model, name } = resolve();
       const started = Date.now();
       ctx.llmCalls++;
-      const { object, usage } = await generateObject({
-        model, schema, system,
-        prompt: input.slice(0, c.llm.max_input_chars),
-        temperature: 0,
-        maxRetries: 2,
-      });
-      const inputTokens = usage.inputTokens ?? 0;
-      const outputTokens = usage.outputTokens ?? 0;
-      await opts.sink({ runId: ctx.runId, domain: ctx.domain, step, model: name, inputTokens, outputTokens,
-        costUsd: price(inputTokens, outputTokens), ms: Date.now() - started });
-      return schema.parse(object);   // kiểm lại bằng Zod, kể cả khi model không hỗ trợ structured output
+      const prompt = input.slice(0, c.llm.max_input_chars);
+      if (process.env.LLM_STRUCTURED_OUTPUTS === "true") {
+        const { object, usage } = await generateObject({ model, schema, system, prompt, temperature: 0, maxRetries: 2 });
+        await opts.sink({ runId: ctx.runId, domain: ctx.domain, step, model: name, inputTokens: usage.inputTokens ?? 0,
+          outputTokens: usage.outputTokens ?? 0, costUsd: price(usage.inputTokens ?? 0, usage.outputTokens ?? 0), ms: Date.now() - started });
+        return schema.parse(object);
+      }
+      // Endpoint không ép được schema (như Synthetic với DeepSeek): đưa JSON Schema vào system prompt, tự đọc JSON,
+      // kiểm bằng Zod, sai thì gọi lại một lần kèm lỗi. Hai lần gọi tính chung một lượt trong max_calls_per_brand.
+      const js = JSON.stringify(zodSchema(schema as never).jsonSchema);
+      const sys = `${system}\n\nReply with one JSON object only, no prose and no code fence. It must match this JSON Schema:\n${js}`;
+      let inTok = 0, outTok = 0, lastErr = "";
+      let messages: { role: "user" | "assistant"; content: string }[] = [{ role: "user", content: prompt }];
+      try {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const r = await generateText({ model, system: sys, messages, temperature: 0, maxRetries: 2 });
+          inTok += r.usage.inputTokens ?? 0; outTok += r.usage.outputTokens ?? 0;
+          try {
+            const parsed = schema.safeParse(parseJsonReply(r.text));
+            if (parsed.success) return parsed.data;
+            lastErr = parsed.error.issues.slice(0, 5).map(i => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ");
+          } catch (e) { lastErr = String(e); }
+          messages = [...messages, { role: "assistant", content: r.text.slice(0, 4000) },
+            { role: "user", content: `That reply did not match the schema (${lastErr}). Reply again with only the corrected JSON object.` }];
+        }
+        throw new Error(`model reply did not match schema at ${step}: ${lastErr}`);
+      } finally {
+        await opts.sink({ runId: ctx.runId, domain: ctx.domain, step, model: name, inputTokens: inTok, outputTokens: outTok,
+          costUsd: price(inTok, outTok), ms: Date.now() - started });
+      }
     },
     async runAgent(ctx, step, a) {
       if (ctx.llmCalls >= cfg().llm.max_calls_per_brand) throw new BudgetError(step);

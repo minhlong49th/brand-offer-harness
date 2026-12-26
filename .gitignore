@@ -3,3 +3,6 @@ dist/
 .env
 *.log
 eval/runs/
+
+# cấu hình chạy thử trên máy, không commit
+config/*.local.yaml
