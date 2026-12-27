@@ -12,6 +12,8 @@ describe("fatalCode", () => {
     expect(fatalCode({ code: "ETIMEDOUT" })).toBe(28);
     expect(fatalCode({ code: "ECONNRESET" })).toBe(29);
     expect(fatalCode(new Error("Connection is closed."))).toBe(30);
+    expect(fatalCode({ code: "ERR_INVALID_URL", message: "Invalid URL" })).toBe(31);
+    expect(fatalCode(new Error("REDIS_URL trống"))).toBe(31);
     expect(fatalCode(new Error("boom"))).toBe(25);
   });
 });

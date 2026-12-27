@@ -9,11 +9,41 @@ import { runBrand as realRunBrand, type BrandResult } from "../pipeline/run-bran
 import type { ResearchDeps } from "../pipeline/research.js";
 import { BRAND_QUEUE, finalizeIfDone, lockKey, markDone, markFailed, markRunning, type BrandJob } from "./runs.js";
 
+const safeDecode = (v: string) => { try { return decodeURIComponent(v); } catch { return v; } };
+
+/**
+ * Đọc REDIS_URL kể cả khi mật khẩu có ký tự mà URL chuẩn không nhận (#, /, ?, khoảng trắng...), khi thiếu redis://,
+ * hoặc khi giá trị bị bọc trong dấu nháy. Báo lỗi rõ ràng (không in mật khẩu) nếu vẫn không đọc được.
+ */
+export function parseRedisUrl(raw: string): { host: string; port: number; username?: string; password?: string; db?: number; tls?: boolean } {
+  let v = raw.trim().replace(/^['"]|['"]$/g, "").trim();
+  if (!v) throw new Error("REDIS_URL trống");
+  let tls = false;
+  const m = /^(rediss?):\/\//i.exec(v);
+  if (m) { tls = m[1]!.toLowerCase() === "rediss"; v = v.slice(m[0].length); }
+  else if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) throw new Error("REDIS_URL phải bắt đầu bằng redis:// hoặc rediss://");
+  const at = v.lastIndexOf("@");
+  const auth = at >= 0 ? v.slice(0, at) : "";
+  const rest = at >= 0 ? v.slice(at + 1) : v;
+  const hm = /^([^:/?#\s]+)(?::(\d+))?(?:\/(\d*))?\/?(?:\?.*)?$/.exec(rest);
+  if (!hm) throw new Error(`REDIS_URL không đọc được phần host (sau dấu @): "${rest.slice(0, 80)}"`);
+  const out: ReturnType<typeof parseRedisUrl> = { host: hm[1]!, port: Number(hm[2] || 6379) };
+  if (hm[3]) out.db = Number(hm[3]);
+  if (auth) {
+    const c = auth.indexOf(":");
+    const user = c >= 0 ? auth.slice(0, c) : "";
+    const pass = c >= 0 ? auth.slice(c + 1) : auth;
+    if (user) out.username = safeDecode(user);
+    if (pass) out.password = safeDecode(pass);
+  }
+  if (tls) out.tls = true;
+  return out;
+}
+
 export function redisConnection(url = process.env.REDIS_URL ?? "redis://localhost:6379"): ConnectionOptions {
-  const u = new URL(url);
-  return { host: u.hostname, port: Number(u.port || 6379), ...(u.password ? { password: decodeURIComponent(u.password) } : {}),
-    ...(u.username ? { username: decodeURIComponent(u.username) } : {}), ...(u.pathname.length > 1 ? { db: Number(u.pathname.slice(1)) } : {}),
-    maxRetriesPerRequest: null };
+  const p = parseRedisUrl(url);
+  return { host: p.host, port: p.port, ...(p.password ? { password: p.password } : {}), ...(p.username ? { username: p.username } : {}),
+    ...(p.db !== undefined ? { db: p.db } : {}), ...(p.tls ? { tls: {} } : {}), maxRetriesPerRequest: null };
 }
 
 export function brandQueue(connection: ConnectionOptions) {
