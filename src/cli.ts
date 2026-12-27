@@ -66,7 +66,13 @@ async function main() {
       const { brandQueue, redisConnection } = await import("./queue/worker.js");
       if (!process.env.DATABASE_URL) throw new Error("api needs DATABASE_URL");
       const pg = openPgStore(process.env.DATABASE_URL);
-      const app = makeApi({ db: pg.db, queue: brandQueue(redisConnection()), token: process.env.API_TOKEN ?? "" });
+      const token = process.env.API_TOKEN ?? "";
+      if (token.length < 16) {
+        // Mã thoát 20: đọc được nguyên nhân từ trạng thái container khi không xem được log.
+        console.error(`[api] API_TOKEN ${token ? `chỉ có ${token.length} ký tự, cần 16 trở lên` : "chưa được đặt"}`);
+        process.exit(20);
+      }
+      const app = makeApi({ db: pg.db, queue: brandQueue(redisConnection()), token });
       const port = Number(process.env.PORT ?? 3000);
       serve({ fetch: app.fetch, port });
       log.info({ port }, "harness api listening");
