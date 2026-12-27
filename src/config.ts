@@ -30,6 +30,9 @@ export const HarnessConfig = z.object({
     mode: z.enum(["bounded", "long_prompt", "off"]),
     max_tool_calls: z.number().int().min(1),
     max_search_queries: z.number().int().min(0),
+    /** Giới hạn riêng cho prompt của Long: prompt đó tìm qua nhiều trang coupon nên cần nhiều bước hơn. */
+    long_prompt: z.object({ max_tool_calls: z.number().int().min(1).max(60), max_search_queries: z.number().int().min(0).max(30),
+      max_offers: z.number().int().min(1).max(30) }).default({ max_tool_calls: 30, max_search_queries: 12, max_offers: 15 }),
   }),
   hints: z.record(z.string(), Hint),
   verify: z.object({

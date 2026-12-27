@@ -33,6 +33,19 @@ describe("search", () => {
   });
 });
 
+describe("Long's coupon prompt", () => {
+  it("fills the brand, the offer limit and the disabled sites, and drops repo notes", async () => {
+    const { loadPrompt } = await import("../src/llm/prompts.js");
+    const p = loadPrompt("topup-long", { brand: "SnoreStop", domain: "snorestop.com", want: "15", disabled: "simplycodes.com, worthepenny.com", have: "none", today: "2026-12-27" });
+    expect(p).toContain("BRAND URL:** https://snorestop.com/");
+    expect(p).toContain("find up to 15 publicly available");
+    expect(p).toContain("Do not use these sites: simplycodes.com, worthepenny.com.");
+    expect(p).not.toContain("<!--");
+    expect(p).not.toMatch(/\{\{\w+\}\}/);
+    expect(p).not.toMatch(/SimplyCodes \(simplycodes/);
+  });
+});
+
 describe("searchProvider", () => {
   it("reads the provider name even with a comment, quotes or capitals left in .env", async () => {
     const { searchProvider } = await import("../src/net/search.js");
@@ -111,13 +124,14 @@ describe("recheckSources", () => {
 });
 
 describe("search agent", () => {
-  it("allows the brand site and enabled hint sites only, never disabled sites or affiliate links", () => {
+  it("allows the brand site, enabled hint sites and other pages, never disabled sites or affiliate links", () => {
     expect(allowedForTopup("https://shop.snorestop.com/pages/x", "snorestop.com")).toBe(true);
     expect(allowedForTopup("https://www.tenereteam.com/snorestop", "snorestop.com")).toBe(true);
     expect(allowedForTopup("https://www.simplycodes.com/store/snorestop", "snorestop.com")).toBe(false);
     expect(allowedForTopup("https://www.awin1.com/cread.php", "snorestop.com")).toBe(false);
     expect(allowedForTopup("https://blog.example/snorestop", "snorestop.com", "bounded")).toBe(true);
-    expect(allowedForTopup("https://blog.example/snorestop", "snorestop.com", "long_prompt")).toBe(false);
+    expect(allowedForTopup("https://blog.example/snorestop", "snorestop.com", "long_prompt")).toBe(true);
+    expect(allowedForTopup("https://www.worthepenny.com/coupon/snorestop", "snorestop.com", "long_prompt")).toBe(false);
   });
 
   it("searches, reads, reports and stops at the search limit", async () => {

@@ -11,6 +11,15 @@ import { readable } from "./collect-pages.js";
 import { HINT_SITES } from "./hints/index.js";
 import type { Fetcher } from "./probe.js";
 import { snippets } from "./snippets.js";
+import { readFileSync } from "node:fs";
+
+/** Trang coupon Long đã tắt, đọc từ config/blocklists.json để nêu tên trong prompt. */
+function disabledSites(): string[] {
+  try {
+    const j = JSON.parse(readFileSync(new URL("../../config/blocklists.json", import.meta.url), "utf8"));
+    return (j.disabled_coupon_sites ?? []) as string[];
+  } catch { return []; }
+}
 
 export const Finding = z.object({
   kind: z.enum(["code", "deal"]),
@@ -35,7 +44,9 @@ export function allowedForTopup(url: string, domain: string, mode: "bounded" | "
   if (hostIs(host, bare)) return true;
   const hint = HINT_SITES.find(s => hostIs(host, s.host));
   if (hint) return Boolean(cfg().hints[hint.site]?.enabled);
-  return mode === "bounded";     // long_prompt chỉ đọc site brand và site gợi ý đã đồng ý
+  // Trang coupon Long đã tắt (blocklists.json) bị assertAllowed chặn ở trên. Trang khác được đọc ở cả hai chế độ:
+  // prompt của Long (27/12) tìm qua nhiều trang coupon; robots.txt vẫn được kiểm trước mỗi lần đọc.
+  return true;
 }
 
 /**
@@ -49,19 +60,23 @@ export async function topup(brand: { brand: string; domain: string }, have: Cand
   if (mode === "off") return { candidates: [], searches: 0, reads: 0 };
   if (!deps.search && !searchConfigured()) throw new Error("search not configured: set SEARCH_PROVIDER and its key in .env");
   const find = deps.search ?? search;
-  const want = mode === "long_prompt" ? 15 : Math.max(1, c.min_offers - usable + 2);
+  const lp = c.topup.long_prompt;
+  const want = mode === "long_prompt" ? lp.max_offers : Math.max(1, c.min_offers - usable + 2);
+  const maxSearches = mode === "long_prompt" ? lp.max_search_queries : c.topup.max_search_queries;
+  const maxSteps = mode === "long_prompt" ? lp.max_tool_calls : c.topup.max_tool_calls;
   let searches = 0, reads = 0;
   const found: Finding[] = [];
   const today = new Date().toISOString().slice(0, 10);
   const vars = { brand: brand.brand, domain: brand.domain, today,
     have: have.map(h => h.code ?? `${h.discount_type} ${h.value ?? ""}`.trim()).join(", ") || "none",
-    sites: HINT_SITES.filter(s => c.hints[s.site]?.enabled).map(s => s.host).join(", ") || "none" };
+    sites: HINT_SITES.filter(s => c.hints[s.site]?.enabled).map(s => s.host).join(", ") || "none",
+    want: String(want), disabled: disabledSites().join(", ") || "none" };
   const tools = {
     web_search: tool({
       description: "Search the web. Returns titles, URLs and snippets.",
       inputSchema: z.object({ q: z.string().min(2).max(200) }),
       execute: async ({ q }) => {
-        if (++searches > c.topup.max_search_queries) return "Search limit reached.";
+        if (++searches > maxSearches) return "Search limit reached.";
         const hits = await find(q, { count: 6, fetcher });
         return hits.filter(h => allowedForTopup(h.url, brand.domain, mode)).map(h => `${h.title}\n${h.url}\n${h.snippet}`).join("\n\n") || "No results.";
       },
@@ -91,7 +106,7 @@ export async function topup(brand: { brand: string; domain: string }, have: Cand
     }),
   };
   const system = loadPrompt(mode === "long_prompt" ? "topup-long" : "topup-search", vars);
-  await gw.runAgent(ctx, "topup", { system, prompt: `Find up to ${want} more public offers for ${brand.domain}.`, tools, maxSteps: c.topup.max_tool_calls });
+  await gw.runAgent(ctx, "topup", { system, prompt: `Find up to ${want} more public offers for ${brand.domain}.`, tools, maxSteps });
   const candidates: Candidate[] = found.map(f => {
     const onBrand = allowedForTopup(f.source_url, brand.domain, "long_prompt") && hostIs(new URL(f.source_url).hostname, brand.domain.replace(/^www\./, ""));
     return {
@@ -104,5 +119,5 @@ export async function topup(brand: { brand: string; domain: string }, have: Cand
       evidence: { url: f.source_url, quote: f.quote, fetched_at: new Date().toISOString() },
     };
   });
-  return { candidates, searches: Math.min(searches, c.topup.max_search_queries), reads };
+  return { candidates, searches: Math.min(searches, maxSearches), reads };
 }

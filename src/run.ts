@@ -8,6 +8,8 @@ import { openPgStore } from "./db/client.js";
 import { lazyDriver } from "./browser/index.js";
 import { memoryStore, type Store } from "./db/store.js";
 import { runBrand, type BrandResult } from "./pipeline/run-brand.js";
+import { memorySink } from "./db/sink.js";
+import type { LlmCallRecord } from "./llm/gateway.js";
 
 /** Đọc link từ file (mỗi dòng một link) hoặc "gold" để lấy affiliate_link của eval/gold. */
 export function readLinks(src: string): string[] {
@@ -48,8 +50,11 @@ export async function runBatch(src: string, outDir = `eval/runs/${new Date().toI
   if (!pg) log.warn("no DATABASE_URL: results are kept in memory only for this run");
   await store.startRun(runId, links.length);
   if (await store.noteScoring(cfg().publish_threshold, { ...cfg().scoring })) log.info("publish_threshold or scoring changed: recorded in threshold_history");
+  // Không có Postgres thì vẫn giữ số token của từng lần gọi model, để đo chi phí khi .env chưa có giá token.
+  const calls: LlmCallRecord[] = [];
+  const sink = pg?.sink ?? memorySink(calls);
   const results: BrandResult[] = await pool(links, cfg().concurrency, async l => {
-    const r = await runBrand(l, { store, runId, sink: pg?.sink, ...(driver ? { driver } : {}) });
+    const r = await runBrand(l, { store, runId, sink, ...(driver ? { driver } : {}) });
     log.info({ link: l, published: r.published.length, review: r.review.length, cost: r.costUsd }, "brand done");
     return r;
   });
@@ -58,7 +63,16 @@ export async function runBatch(src: string, outDir = `eval/runs/${new Date().toI
   await store.finishRun(runId, "done", cost);
   await driver?.shutdown();
   await pg?.close();
-  const summary = { brands: links.length, rows: rows.length, csv_errors: errors.length,
+  let tokens: Record<string, { calls: number; input: number; output: number }> | undefined;
+  if (!pg) {
+    tokens = {};
+    for (const c of calls) {
+      const t = (tokens[c.step] ??= { calls: 0, input: 0, output: 0 });
+      t.calls++; t.input += c.inputTokens; t.output += c.outputTokens;
+    }
+    writeFileSync(`${outDir}/llm_calls.json`, JSON.stringify(calls, null, 2));
+  }
+  const summary = { brands: links.length, rows: rows.length, csv_errors: errors.length, topup_mode: cfg().topup.mode, ...(tokens ? { tokens_by_step: tokens } : {}),
     brands_with_3_offers: results.filter(r => r.published.length >= cfg().min_offers).length,
     avg_cost_usd_per_brand: links.length ? +(cost / links.length).toFixed(5) : 0, out: outDir, report };
   console.log(JSON.stringify(summary, null, 2));

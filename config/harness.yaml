@@ -23,6 +23,10 @@ topup:
   mode: bounded                # bounded | long_prompt | off
   max_tool_calls: 6
   max_search_queries: 4
+  long_prompt:                 # dùng khi mode: long_prompt (prompt tìm code và deal của Long)
+    max_tool_calls: 30
+    max_search_queries: 12
+    max_offers: 15
 hints:
   tenereteam: { enabled: true, min_interval_s: 10 }
   hotdeals: { enabled: true, min_interval_s: 10 }
