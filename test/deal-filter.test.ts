@@ -21,6 +21,7 @@ describe("dealProblem", () => {
     expect(dealProblem(deal("15% off with code CANMAKEGIFT", { discount_type: "percent", value: 15 }), ["CANMAKEGIFT"], today)).toBe("duplicate_of_code");
   });
   it("keeps real deals", () => {
+    expect(dealProblem(deal("Free Shipping & Free Returns on all orders", { discount_type: "free_shipping" }), [], today)).toBeNull();
     expect(dealProblem(deal("Free shipping on orders over $50", { discount_type: "free_shipping", min_order: 50 }), [], today)).toBeNull();
     expect(dealProblem(deal("Buy 2, get 1 free on all plant food"), [], today)).toBeNull();
     expect(dealProblem(deal("Save up to 25% on paddles", { discount_type: "up_to_percent", value: 25 }), [], today)).toBeNull();

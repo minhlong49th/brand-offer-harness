@@ -17,7 +17,8 @@ const inBfWindow = (today: string) => { const md = today.slice(5); return md >= 
 export function dealProblem(c: Candidate, codes: string[], today = new Date().toISOString().slice(0, 10)): string | null {
   if (c.kind !== "deal") return null;
   const q = c.evidence.quote;
-  if (NOT_A_DISCOUNT.test(q) && !/(\d+\s?%\s*off|[$£€]\s?\d+\s*off)/i.test(q)) return "not_a_discount";
+  // "Free shipping & free returns" vẫn là deal free shipping: chỉ bỏ khi câu trích không có ưu đãi nào khác.
+  if (NOT_A_DISCOUNT.test(q) && !/(\d+\s?%\s*off|[$£€]\s?\d+\s*off|free (shipping|delivery))/i.test(q)) return "not_a_discount";
   if (c.discount_type === "other" && !CONCRETE.test(q)) return "no_offer_in_quote";
   if ((c.discount_type === "percent" || c.discount_type === "amount" || c.discount_type === "up_to_percent") && c.value === null) return "no_value";
   if (BF.test(q) && !inBfWindow(today)) return "event_over";
