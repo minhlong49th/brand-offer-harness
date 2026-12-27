@@ -93,6 +93,23 @@ async function main() {
       try { console.log((await dueLinks(pg.db)).join("\n")); } finally { await pg.close(); }
       return;
     }
+    case "mcp": {
+      const { makeMcpServer, makeMcpHttp } = await import("./mcp.js");
+      const { brandQueue, redisConnection } = await import("./queue/worker.js");
+      if (!process.env.DATABASE_URL) throw new Error("mcp needs DATABASE_URL");
+      const pg = openPgStore(process.env.DATABASE_URL);
+      const deps = { db: pg.db, queue: brandQueue(redisConnection()), ...(process.env.HARNESS_PUBLIC_URL ? { publicUrl: process.env.HARNESS_PUBLIC_URL } : {}) };
+      if (arg === "--stdio") {
+        const { StdioServerTransport } = await import("@modelcontextprotocol/sdk/server/stdio.js");
+        await makeMcpServer(deps).connect(new StdioServerTransport());
+        return;
+      }
+      const { serve } = await import("@hono/node-server");
+      const port = Number(process.env.MCP_PORT ?? 3001);
+      serve({ fetch: makeMcpHttp({ ...deps, token: process.env.MCP_TOKEN ?? "" }).fetch, port });
+      log.info({ port }, "harness mcp listening on /mcp");
+      return;
+    }
     case "compare-models": {
       const { compareModels } = await import("./eval/compare-models.js");
       process.env.HARNESS_NO_DB ??= "1";      // so sánh không ghi vào DB thật
@@ -110,7 +127,7 @@ async function main() {
       return;
     }
     default:
-      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> | report thresholds | api | worker | due | eval <run dir> | compare-models [label,...]");
+      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> | report thresholds | api | worker | due | eval <run dir> | compare-models [label,...] | mcp [--stdio]");
       process.exitCode = cmd ? 1 : 0;
   }
 }
