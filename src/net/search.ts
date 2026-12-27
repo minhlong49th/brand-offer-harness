@@ -8,8 +8,14 @@ export interface SearchHit { title: string; url: string; snippet: string }
  * Tìm web qua dịch vụ đặt trong SEARCH_PROVIDER: brave (mặc định) hoặc serper (dự phòng, kết quả Google).
  * Kết quả trỏ tới domain theo dõi affiliate, link có tham số affiliate hay coupon site đang tắt bị bỏ trước khi tới agent.
  */
+/** Tên dịch vụ tìm kiếm trong .env, bỏ phần ghi chú sau dấu # và khoảng trắng, chữ thường; trống thì là brave. */
+export function searchProvider(raw = process.env.SEARCH_PROVIDER): string {
+  const v = (raw ?? "").split("#")[0]!.trim().replace(/^["']|["']$/g, "").toLowerCase();
+  return v || "brave";
+}
+
 export async function search(q: string, opts: { count?: number; fetcher?: Fetcher; provider?: string } = {}): Promise<SearchHit[]> {
-  const provider = opts.provider ?? process.env.SEARCH_PROVIDER ?? "brave";
+  const provider = opts.provider ?? searchProvider();
   const f = opts.fetcher ?? get;
   const count = opts.count ?? 8;
   let hits: SearchHit[];
@@ -40,6 +46,6 @@ export async function search(q: string, opts: { count?: number; fetcher?: Fetche
 
 /** true khi SEARCH_PROVIDER có key, để không tốn lượt gọi model cho agent khi không tìm được gì. */
 export function searchConfigured(): boolean {
-  const p = process.env.SEARCH_PROVIDER ?? "brave";
+  const p = searchProvider();
   return p === "brave" ? Boolean(process.env.SEARCH_API_KEY) : p === "serper" ? Boolean(process.env.SERPER_API_KEY) : false;
 }

@@ -33,6 +33,16 @@ describe("search", () => {
   });
 });
 
+describe("searchProvider", () => {
+  it("reads the provider name even with a comment, quotes or capitals left in .env", async () => {
+    const { searchProvider } = await import("../src/net/search.js");
+    expect(searchProvider("brave                              # brave (mặc định) | serper")).toBe("brave");
+    expect(searchProvider('"Serper"')).toBe("serper");
+    expect(searchProvider("")).toBe("brave");
+    expect(searchProvider(undefined)).toBe("brave");
+  });
+});
+
 describe("robots.txt", () => {
   it("follows Disallow rules for all agents", async () => {
     const rules = parseRobots("User-agent: *\nDisallow: /out/\nDisallow: /*?ref=\n\nUser-agent: Googlebot\nDisallow: /");
