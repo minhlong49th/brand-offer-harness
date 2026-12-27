@@ -35,6 +35,7 @@ export async function brandStep(link: string, fetcher: Fetcher = httpGet): Promi
   if (p.status >= 400) notes.push(`home_status_${p.status}`);
   const m = decideMarketWithDomain(p.currency, p);
   if (!m.market) notes.push("market_unknown");
+  else if (m.reason.startsWith("guessed")) notes.push(`market_guessed: ${m.market} (${m.reason.slice(9)})`);
   const bt = decideBrandType(p);
   if (!bt) notes.push("brand_type_unknown");
   const name = pickName(p);

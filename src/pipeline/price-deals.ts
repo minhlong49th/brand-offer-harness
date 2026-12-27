@@ -114,3 +114,61 @@ export async function priceDeals(domain: string, fetcher: Fetcher, o: PriceDealO
   if (out.length) review.push(`price data: ${out.length} deals from compare-at prices`);
   return { candidates: out, review };
 }
+
+interface WooPrices { price?: string; regular_price?: string; sale_price?: string; currency_code?: string; currency_minor_unit?: number }
+interface WooProduct { name?: string; permalink?: string; is_in_stock?: boolean; on_sale?: boolean; prices?: WooPrices;
+  categories?: { id?: number; name?: string; slug?: string; link?: string }[] }
+
+const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&#0?39;|&#8217;/g, "'").replace(/&quot;/g, '"').replace(/<[^>]+>/g, "");
+
+/**
+ * Deal tính từ giá của WooCommerce: Store API công khai (/wp-json/wc/store/v1/products) trả giá gốc (regular_price) và giá bán
+ * (price) theo đơn vị nhỏ nhất, kèm mã tiền tệ, nên deal số tiền chỉ ra khi mã đó trùng tiền của market. Một request,
+ * nhóm theo danh mục sản phẩm cho deal "Up to X% Off <danh mục>". Chỉ đọc, không thêm giỏ.
+ */
+export async function wooPriceDeals(domain: string, fetcher: Fetcher, o: PriceDealOpts & { marketCurrency?: string | null },
+  now = new Date().toISOString()): Promise<{ candidates: Candidate[]; review: string[] }> {
+  const base = `https://${domain}`;
+  const prods = await json<WooProduct[]>(fetcher, `${base}/wp-json/wc/store/v1/products?per_page=100&on_sale=true`);
+  if (!Array.isArray(prods) || !prods.length) return { candidates: [], review: [] };
+  const mk = (dt: Candidate["discount_type"], value: number, product: string, url: string, quote: string): Candidate => ({
+    kind: "deal", code: null, discount_type: dt, value, min_order: null, product, first_order_only: false, ends: null,
+    target_url: url, source: "brand_site", status: "brand_display",
+    evidence: { url, quote: `price data: ${quote}`.slice(0, 400), fetched_at: now },
+  });
+  const rows = prods.flatMap(p => {
+    const pr = p.prices ?? {};
+    const unit = 10 ** (pr.currency_minor_unit ?? 2);
+    const was = Number(pr.regular_price) / unit, price = Number(pr.price) / unit;
+    if (p.is_in_stock === false || !p.name || !p.permalink?.startsWith(base) && !p.permalink?.startsWith(`https://www.${domain}`)) return [];
+    if (!Number.isFinite(was) || !Number.isFinite(price) || was <= 0 || price <= 0 || price >= was) return [];
+    const pct = Math.floor(((was - price) / was) * 100);
+    if (pct < o.minPercent || pct >= 100) return [];
+    return [{ p, pct, amount: Math.round((was - price) * 100) / 100, currency: pr.currency_code ?? null }];
+  }).filter(r => !NOT_RETAIL.test(`${r.p.name} ${r.p.permalink}`.replace(/-/g, " ")));
+  const out: Candidate[] = [];
+
+  const byCat = new Map<string, { name: string; link: string; pcts: number[] }>();
+  for (const r of rows) for (const c of r.p.categories ?? []) {
+    if (!c.slug || !c.link || /^uncategori[sz]ed$/i.test(c.slug) || NOT_RETAIL.test(`${c.slug} ${c.name ?? ""}`.replace(/-/g, " "))) continue;
+    const e = byCat.get(c.slug) ?? { name: clean(decode(c.name ?? c.slug)), link: c.link, pcts: [] };
+    e.pcts.push(r.pct); byCat.set(c.slug, e);
+  }
+  const cats = [...byCat.values()].filter(c => c.pcts.length >= 2)
+    .map(c => ({ ...c, max: Math.max(...c.pcts) })).sort((a, b) => b.max - a.max || b.pcts.length - a.pcts.length);
+  const seenPct = new Set<number>();
+  for (const c of cats) {
+    if (out.length >= o.collectionDeals) break;
+    if (seenPct.has(c.max)) continue;
+    seenPct.add(c.max);
+    out.push(mk("up_to_percent", c.max, c.name, c.link, `${c.pcts.length} products in "${c.name}" are below their regular price, up to ${c.max}% off`));
+  }
+  const sameCurrency = Boolean(o.marketCurrency);
+  for (const r of [...rows].sort((a, b) => b.pct - a.pct).slice(0, o.productDeals)) {
+    const name = clean(decode(r.p.name!));
+    if (sameCurrency && r.currency === o.marketCurrency && r.amount >= (o.minAmount ?? 50))
+      out.push(mk("amount", r.amount, name, r.p.permalink!, `"${name}" is ${r.amount} ${r.currency} below its regular price`));
+    else out.push(mk("percent", r.pct, name, r.p.permalink!, `"${name}" is below its regular price, ${r.pct}% off`));
+  }
+  return { candidates: out, review: out.length ? [`price data: ${out.length} deals from WooCommerce regular prices`] : [] };
+}

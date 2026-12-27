@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideBrandType, decideMarket, decideMarketWithDomain } from "../src/pipeline/decide.js";
+import { decideBrandType, decideMarket, decideMarketWithDomain, guessMarket } from "../src/pipeline/decide.js";
 
 describe("decideMarket", () => {
   it("maps currency to market", () => {
@@ -21,5 +21,25 @@ describe("decideBrandType", () => {
     expect(decideBrandType({ platform: "shopify", jsonld: [], navHrefs: "/collections/all", text: "Shop now" })).toBe("dtc");
     expect(decideBrandType({ platform: "other", jsonld: [], navHrefs: "/pricing /login", text: "Start free trial, billed annually" })).toBe("saas");
     expect(decideBrandType({ platform: "other", jsonld: [], navHrefs: "/about", text: "Welcome" })).toBeNull();
+  });
+});
+
+describe("guessMarket", () => {
+  it("uses the address in structured data and the lang region", () => {
+    expect(guessMarket({ lang: "en", domain: "a1supplements.com", jsonld: [{ "@type": "Organization", address: { addressCountry: "US" } }] })?.market).toBe("US");
+    expect(guessMarket({ lang: "en-GB", domain: "strauss.com" })?.market).toBe("UK");
+    expect(guessMarket({ lang: "de-DE", domain: "strauss.com" })?.market).toBe("DE");
+  });
+  it("adds up shipping lines and phone numbers", () => {
+    expect(guessMarket({ lang: "en", domain: "campusbear.com", text: "Free shipping on all orders within the US over $10. Call (800) 555-1234" })?.market).toBe("US");
+    expect(guessMarket({ lang: "en", domain: "shop.com", text: "Phone +1 555 123 4567" })).toBeNull();
+  });
+  it("falls back to US for an English .com site priced in $ only", () => {
+    expect(guessMarket({ lang: "en", domain: "flashrouters.com", text: "Router $199.99" })?.reason).toMatch(/\$/);
+    expect(guessMarket({ lang: "en", domain: "shop.com", text: "Router £199.99 or $250" })).toBeNull();
+    expect(guessMarket({ lang: "fr", domain: "shop.com", text: "Router $199" })).toBeNull();
+  });
+  it("does nothing on a tie", () => {
+    expect(guessMarket({ lang: "en", domain: "shop.com", text: "Ships within the US. Ships within Canada." })).toBeNull();
   });
 });

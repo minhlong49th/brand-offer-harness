@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clean, priceDeals, productDiscount } from "../src/pipeline/price-deals.js";
+import { clean, priceDeals, productDiscount, wooPriceDeals } from "../src/pipeline/price-deals.js";
 import { makeTitle } from "../src/pipeline/title.js";
 import type { Fetcher } from "../src/pipeline/probe.js";
 
@@ -119,5 +119,30 @@ describe("priceDeals with menu collections and amounts", () => {
     expect(makeTitle(same.candidates[1]!, "US")).toBe("$124 Off Travel Bundle");
     const other = await priceDeals("shop.com", fetcher, { maxCollections: 0, collectionDeals: 0, productDeals: 2, minPercent: 10, sameCurrency: false });
     expect(other.candidates.map(c => c.discount_type)).toEqual(["percent", "percent"]);
+  });
+});
+
+describe("wooPriceDeals", () => {
+  const P = (name: string, slug: string, regular: number, price: number, cats: string[], cur = "USD") => ({
+    name, permalink: `https://shop.com/product/${slug}/`, is_in_stock: true, on_sale: true,
+    prices: { price: String(price), regular_price: String(regular), sale_price: String(price), currency_code: cur, currency_minor_unit: 2 },
+    categories: cats.map((c, i) => ({ id: i, name: c, slug: c.toLowerCase().replace(/ /g, "-"), link: `https://shop.com/product-category/${c.toLowerCase().replace(/ /g, "-")}/` })),
+  });
+  const list = [
+    P("Hoodie", "hoodie", 6000, 3000, ["Apparel"]),
+    P("Tee", "tee", 2000, 1600, ["Apparel"]),
+    P("Dorm Bundle &amp; Bedding", "dorm-bundle", 40000, 27600, ["Bundles"]),
+    P("Wholesale Case", "wholesale-case", 10000, 1000, ["Wholesale"]),
+  ];
+  const fetcher: Fetcher = async url => url.includes("/wp-json/wc/store/v1/products") ? new Response(JSON.stringify(list)) : new Response("nf", { status: 404 });
+  it("reads regular and sale prices in minor units, groups by category, and writes amounts only in the market currency", async () => {
+    const r = await wooPriceDeals("shop.com", fetcher, { maxCollections: 0, collectionDeals: 2, productDeals: 2, minPercent: 10, minAmount: 50, marketCurrency: "USD" });
+    expect(r.candidates.map(c => [c.discount_type, c.value, c.product])).toEqual([
+      ["up_to_percent", 50, "Apparel"],
+      ["percent", 50, "Hoodie"],
+      ["amount", 124, "Dorm Bundle & Bedding"],
+    ]);
+    const cad = await wooPriceDeals("shop.com", fetcher, { maxCollections: 0, collectionDeals: 0, productDeals: 2, minPercent: 10, marketCurrency: "CAD" });
+    expect(cad.candidates.map(c => c.discount_type)).toEqual(["percent", "percent"]);
   });
 });

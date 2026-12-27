@@ -10,7 +10,7 @@ import { aboutSource, writeAbout } from "./about.js";
 import { brandStep, type BrandDraft } from "./brand-step.js";
 import { pickCategories } from "./categories.js";
 import { extractOffers, type Dropped } from "./extract-offers.js";
-import { priceDeals } from "./price-deals.js";
+import { priceDeals, wooPriceDeals } from "./price-deals.js";
 
 const MARKET_CURRENCY: Record<string, string> = { US: "USD", UK: "GBP", CA: "CAD", AU: "AUD", DE: "EUR", EU: "EUR" };
 import type { Fetcher } from "./probe.js";
@@ -75,13 +75,17 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
       candidates = ex.candidates; dropped = ex.dropped;
     } catch (e) { review.push(`extract_failed: ${String(e)}`); }
     const pd = cfg().price_deals;
+    const pdOpts = { maxCollections: pd.max_collections, collectionDeals: pd.collection_deals, productDeals: pd.product_deals,
+      minPercent: pd.min_percent, minAmount: pd.min_amount };
     if (pd.enabled && d.platform === "shopify") {
-      const got = await priceDeals(d.domain, deps.fetcher ?? httpGet, { maxCollections: pd.max_collections,
-        collectionDeals: pd.collection_deals, productDeals: pd.product_deals, minPercent: pd.min_percent,
-        navCollections: step.draft.nav_collections ?? [], minAmount: pd.min_amount,
+      const got = await priceDeals(d.domain, deps.fetcher ?? httpGet, { ...pdOpts, navCollections: step.draft.nav_collections ?? [],
         // products.json trả giá theo tiền mà store hiển thị cho người gọi (theo IP, ví dụ VND khi chạy từ Việt Nam), không phải
         // tiền gốc của store. Lần chạy 7 ra "$4146000 Off" vì vậy. Nên chỉ ra deal số tiền khi tiền đang hiển thị trùng tiền market.
         sameCurrency: Boolean(d.presentment_currency && d.market && MARKET_CURRENCY[d.market] === d.presentment_currency.toUpperCase()) })
+        .catch(e => ({ candidates: [], review: [`price_deals_failed: ${String(e).slice(0, 120)}`] }));
+      candidates.push(...got.candidates); review.push(...got.review);
+    } else if (pd.enabled && d.platform === "woocommerce") {
+      const got = await wooPriceDeals(d.domain, deps.fetcher ?? httpGet, { ...pdOpts, marketCurrency: d.market ? MARKET_CURRENCY[d.market] ?? null : null })
         .catch(e => ({ candidates: [], review: [`price_deals_failed: ${String(e).slice(0, 120)}`] }));
       candidates.push(...got.candidates); review.push(...got.review);
     }
