@@ -51,6 +51,13 @@ describe("get", () => {
     expect(seen[1]).toBe('POST https://www.brand-c.test/cart/add.js {"id":1}');
   });
 
+  it("returns the redirect itself when maxRedirects is 0", async () => {
+    const f = fakeFetch({ "https://brand-e.test/cart.js": () => new Response(null, { status: 301, headers: { location: "https://www.brand-e.test/cart.js" } }) });
+    const res = await get("https://brand-e.test/cart.js", { fetchImpl: f, maxRedirects: 0 });
+    expect(res.status).toBe(301);
+    expect(res.headers.get("location")).toBe("https://www.brand-e.test/cart.js");
+  });
+
   it("turns POST into GET when a 302 goes to another page", async () => {
     const seen: string[] = [];
     const f = (async (input: string | URL | Request, init?: RequestInit) => {

@@ -67,13 +67,12 @@ describe("verifyShopify", () => {
     const f: Fetcher = async (url, opts) => {
       const u = new URL(url);
       hosts.push(u.host);
-      const res = await s.fetcher(url, opts);
-      const redirectedUrl = u.host === "a.com" ? `https://www.a.com${u.pathname}${u.search}` : url;
-      Object.defineProperty(res, "url", { value: redirectedUrl });
-      return res;
+      if (u.host === "a.com") return new Response(null, { status: 301, headers: { location: `https://www.a.com${u.pathname}${u.search}` } });
+      return s.fetcher(url, opts);
     };
     const out = await verifyShopify(ctx(f), [code("DEC15")]);
     expect(out.checks[0]!.result).toBe("cart_ok");
+    expect(out.note).toBe("cart host www.a.com");
     expect(hosts[0]).toBe("a.com");
     expect(hosts.slice(1).every(h => h === "www.a.com")).toBe(true);
   });

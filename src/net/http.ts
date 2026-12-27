@@ -25,6 +25,8 @@ export interface GetOptions {
   body?: string;
   contentType?: string;
   headers?: Record<string, string>;
+  /** Số bước redirect tối đa được đi theo; 0 thì trả về ngay response 3xx để tự đọc Location. */
+  maxRedirects?: number;
   fetchImpl?: typeof fetch; // cho test
 }
 
@@ -59,10 +61,12 @@ export async function get(url: string, opts: GetOptions = {}): Promise<Response>
   let u = new URL(url);
   let method = opts.method ?? "GET";
   let body = opts.body;
+  const maxHops = opts.maxRedirects ?? MAX_REDIRECTS;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     assertAllowed(u);
     const res = await once(u, opts, method, body);
     const loc = res.headers.get("location");
+    if (res.status >= 300 && res.status < 400 && loc && hop >= maxHops) return res;
     if (res.status >= 300 && res.status < 400 && loc) {
       const next = new URL(loc, u);
       // Đổi host mà giữ nguyên đường dẫn (vd. a.com -> www.a.com) là chuyển sang tên chuẩn của cùng site,

@@ -39,29 +39,34 @@ function discountOf(c: any, code: string): { valueType: CodeCheck["valueType"]; 
  * nên nếu thêm hàng ở a.com rồi đọc giỏ ở www thì giỏ trống và code bị báo là không áp được. Dò một lần rồi dùng host cuối.
  */
 async function canonicalBase(ctx: VerifyCtx): Promise<string> {
+  const want = new URL(ctx.base);
+  const strip = (h: string) => h.replace(/^www\./, "");
+  let r: Response;
   try {
-    const r = await ctx.fetcher(`${ctx.base}/cart.js`, { jar: ctx.jar, accept: "application/json" });
-    await r.body?.cancel().catch(() => undefined);
-    if (r.status === 403 || r.status === 429) throw new BlockedError(`HTTP ${r.status}`);
-    if (r.url) {
-      const u = new URL(r.url);
-      const want = new URL(ctx.base);
-      const strip = (h: string) => h.replace(/^www\./, "");
-      if (u.host !== want.host && strip(u.host) === strip(want.host)) return `${u.protocol}//${u.host}`;
-    }
-  } catch (e) { if (e instanceof BlockedError) throw e; }
+    r = await ctx.fetcher(`${ctx.base}/cart.js`, { jar: ctx.jar, accept: "application/json", maxRedirects: 0 });
+  } catch { return ctx.base; }
+  await r.body?.cancel().catch(() => undefined);
+  if (r.status === 403 || r.status === 429) throw new BlockedError(`HTTP ${r.status}`);
+  const loc = r.status >= 300 && r.status < 400 ? r.headers.get("location") : null;
+  if (!loc) return ctx.base;
+  try {
+    const u = new URL(loc, ctx.base);
+    if (u.host !== want.host && strip(u.host) === strip(want.host)) return `https://${u.host}`;
+  } catch { /* Location hỏng thì giữ host cũ */ }
   return ctx.base;
 }
 
 export async function verifyShopify(ctx0: VerifyCtx, codes: CodeToCheck[]): Promise<VerifyOutcome> {
   const c = cfg();
   let ctx = ctx0;
+  let checksNote: string | undefined;
   const checks: CodeCheck[] = [];
   const todo = codes.filter(x => x.code).slice(0, c.verify.max_codes_per_brand);
   let added = false;
   let outcome: VerifyOutcome;
   try {
     ctx = { ...ctx0, base: await canonicalBase(ctx0) };
+    if (ctx.base !== ctx0.base) checksNote = `cart host ${new URL(ctx.base).host}`;
     if (c.verify.localize && ctx.market) {
       const form = new URLSearchParams({ form_type: "localization", _method: "PUT", country_code: MARKET_COUNTRY[ctx.market] ?? "US", return_to: "/" });
       const r = await ctx.fetcher(`${ctx.base}/localization`, { jar: ctx.jar, method: "POST", body: form.toString(), contentType: "application/x-www-form-urlencoded" });
@@ -97,7 +102,7 @@ export async function verifyShopify(ctx0: VerifyCtx, codes: CodeToCheck[]): Prom
       checks.push(check);
       await json(await post(ctx, "/cart/update.js", { discount: "" }));   // gỡ code trước code kế tiếp
     }
-    outcome = { checks };
+    outcome = { checks, ...(checksNote ? { note: checksNote } : {}) };
   } catch (e) {
     const blocked = e instanceof BlockedError ? e.message : undefined;
     const done = new Set(checks.map(x => x.code));

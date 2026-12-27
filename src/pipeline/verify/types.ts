@@ -21,6 +21,7 @@ export interface VerifyOutcome {
   checks: CodeCheck[];
   blocked?: string;           // 403, 429, bot_check: dừng brand tới lần chạy sau
   cartLeft?: boolean;         // xóa giỏ thất bại
+  note?: string;              // ghi chú cho review, vd. host giỏ đã đổi sang www
   brandStatus?: "coupons_disabled";
   agentJobs?: string[];       // code xếp hàng cho agent trình duyệt trên máy Long (bảng browser_jobs)
 }

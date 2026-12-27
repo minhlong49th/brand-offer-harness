@@ -76,6 +76,7 @@ export async function runBrand(link: string, deps: ResearchDeps = {}): Promise<B
       cands = v.cands; verified = v.outcome;
       if (v.outcome.blocked) review.push(`cart test stopped: ${v.outcome.blocked}; try again next run`);
       if (v.outcome.cartLeft) review.push("cart_not_cleared: one test cart left on the store");
+      if (v.outcome.note) review.push(`cart test: ${v.outcome.note}`);
       if (v.outcome.agentJobs?.length) review.push(`queued for the browser agent: ${v.outcome.agentJobs.join(", ")}`);
       if (v.outcome.brandStatus) review.push("store has coupons disabled: codes dropped, deals kept");
       for (const k of v.outcome.checks) if (k.reason === "market_mismatch") { review.push(`cart currency ${k.currency} does not match market ${d.market}`); break; }
