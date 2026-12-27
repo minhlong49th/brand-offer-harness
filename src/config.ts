@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
 
@@ -66,8 +67,28 @@ export const HarnessConfig = z.object({
 
 export type HarnessConfig = z.infer<typeof HarnessConfig>;
 
-export function loadConfig(path = process.env.HARNESS_CONFIG ?? "config/harness.yaml"): HarnessConfig {
-  const raw = parse(readFileSync(path, "utf8"));
+export const BASE_CONFIG = "config/harness.yaml";
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Ghép file local lên file gốc: object ghép từng khóa, giá trị khác (kể cả mảng) thì file local thắng. */
+export function mergeConfig(base: unknown, over: unknown): unknown {
+  if (!isObj(base) || !isObj(over)) return over === undefined ? base : over;
+  const out: Obj = { ...base };
+  for (const [k, v] of Object.entries(over)) out[k] = mergeConfig(base[k], v);
+  return out;
+}
+
+/**
+ * Đọc config. Khi HARNESS_CONFIG trỏ tới file khác config/harness.yaml (ví dụ harness.local.yaml),
+ * file đó chỉ cần ghi các giá trị muốn đổi; phần còn lại lấy từ config/harness.yaml.
+ */
+export function loadConfig(path = process.env.HARNESS_CONFIG ?? BASE_CONFIG): HarnessConfig {
+  let raw: unknown = parse(readFileSync(path, "utf8"));
+  if (resolve(path) !== resolve(BASE_CONFIG) && existsSync(BASE_CONFIG)) {
+    raw = mergeConfig(parse(readFileSync(BASE_CONFIG, "utf8")), raw ?? {});
+  }
   const res = HarnessConfig.safeParse(raw);
   if (!res.success) {
     throw new Error(`Invalid ${path}: ${res.error.issues.map(i => `${i.path.join(".")} ${i.message}`).join("; ")}`);

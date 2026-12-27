@@ -23,7 +23,7 @@ Harness research brand và offer từ affiliate link cho coupon-aggregator. Spec
 
 ```bash
 pnpm install
-pnpm test          # 110 test (test hàng đợi cần redis-server hoặc TEST_REDIS_URL), gồm migration chạy trên PGlite
+pnpm test          # 112 test (test hàng đợi cần redis-server hoặc TEST_REDIS_URL), gồm migration chạy trên PGlite
 pnpm typecheck
 pnpm harness check-config
 docker compose -f docker-compose.dev.yml up -d && pnpm db:migrate
@@ -33,6 +33,14 @@ Phần trình duyệt cần Playwright, chưa nằm trong package.json để má
 
 ```bash
 pnpm add playwright && pnpm exec playwright install chromium
+```
+
+Đổi config trên một máy: tạo `config/harness.local.yaml` (đã nằm trong .gitignore) chỉ với các giá trị muốn đổi, rồi đặt `HARNESS_CONFIG=config/harness.local.yaml`. Phần còn lại lấy từ `config/harness.yaml`, nên khi repo thêm mục config mới thì file local không cần sửa.
+
+```yaml
+verify:
+  enabled: true
+  playwright_fallback: false
 ```
 
 Biến môi trường xem `.env.example`. Key chỉ để trong `.env` trên máy, không commit.
