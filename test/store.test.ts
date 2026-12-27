@@ -33,9 +33,9 @@ describe("Postgres store and reruns", () => {
     const store = pgStore(db);
     await db.insert(t.runs).values([{ id: "r1" }, { id: "r2" }]);
 
-    const first = scriptedModel([{ about: ABOUT }, { categories: ["Health & Wellness"] }, OFFERS, OFFERS, { title: "Free Gift on Orders $100+" }]);
+    const first = scriptedModel([{ about: ABOUT }, { categories: ["Health & Wellness"] }, OFFERS, { title: "Free Gift on Orders $100+" }]);
     const r1 = await runBrand("https://snorestop.com/?sca_ref=1", { fetcher: fake, store, runId: "r1", gateway: makeGateway({ model: first.model, sink: async () => {} }) });
-    expect(first.calls()).toBe(5);                        // two extraction passes
+    expect(first.calls()).toBe(4);
     expect(r1.published.map(o => o.title).sort()).toEqual(["10% Off Sitewide w/Code", "Free Gift on Orders $100+"]);
     const pages = await db.select().from(t.pages).where(eq(t.pages.domain, "snorestop.com"));
     expect(pages).toHaveLength(1);

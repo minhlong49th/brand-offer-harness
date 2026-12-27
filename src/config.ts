@@ -30,7 +30,7 @@ export const HarnessConfig = z.object({
   recheck_days: z.number().int().min(1),
   skip_if_unchanged: z.boolean(),
   llm: z.object({ max_input_chars: z.number().int().min(1000), max_calls_per_brand: z.number().int().min(1),
-    extract_passes: z.number().int().min(1).max(3).default(2) }),
+    extract_passes: z.number().int().min(1).max(3).default(1) }),
   topup: z.object({
     mode: z.enum(["bounded", "long_prompt", "off"]),
     max_tool_calls: z.number().int().min(1),

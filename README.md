@@ -23,7 +23,7 @@ Harness research brand và offer từ affiliate link cho coupon-aggregator. Spec
 
 ```bash
 pnpm install
-pnpm test          # 146 test (test hàng đợi cần redis-server hoặc TEST_REDIS_URL), gồm migration chạy trên PGlite
+pnpm test          # 148 test (test hàng đợi cần redis-server hoặc TEST_REDIS_URL), gồm migration chạy trên PGlite
 pnpm typecheck
 pnpm harness check-config
 docker compose -f docker-compose.dev.yml up -d && pnpm db:migrate
@@ -46,3 +46,17 @@ verify:
 ```
 
 Biến môi trường xem `.env.example`. Key chỉ để trong `.env` trên máy, không commit.
+
+## Bài thử chặn trên VPS (chặng 2)
+
+Chạy trên máy định dùng thật (VPS) để xem store và trang coupon có chặn IP đó không. Chỉ đọc: trang chủ,
+`/products.json?limit=1` và `GET /cart.js` của 30 brand mẫu, cùng robots.txt và trang chủ của 5 trang coupon.
+Không gọi model, không thêm hàng vào giỏ, không cần file `.env`.
+
+```
+git clone https://github.com/minhlong49th/brand-offer-harness && cd brand-offer-harness
+corepack enable && pnpm install --frozen-lockfile
+pnpm harness probe-blocks
+```
+
+Kết quả ở `eval/blocks/<thời điểm>/blocks.md`. Mất khoảng 6 phút.

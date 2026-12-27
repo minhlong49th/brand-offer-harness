@@ -118,6 +118,12 @@ async function main() {
       log.info({ file: r.file }, "model comparison written");
       return;
     }
+    case "probe-blocks": {
+      const { probeBlocks } = await import("./eval/probe-blocks.js");
+      const r = await probeBlocks(arg);
+      log.info({ file: `${r.dir}/blocks.md`, blocked: r.blockedStores.length }, "block probe written");
+      return;
+    }
     case "eval": {
       if (!arg) throw new Error("usage: pnpm harness eval <eval/runs/<thời điểm>>");
       const { scoreRun } = await import("./eval/score-run.js");
@@ -127,7 +133,7 @@ async function main() {
       return;
     }
     default:
-      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> | report thresholds | api | worker | due | eval <run dir> | compare-models [label,...] | mcp [--stdio]");
+      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> | report thresholds | api | worker | due | probe-blocks [dir] | eval <run dir> | compare-models [label,...] | mcp [--stdio]");
       process.exitCode = cmd ? 1 : 0;
   }
 }

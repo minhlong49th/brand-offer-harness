@@ -23,7 +23,6 @@ describe("runBrand with C6", () => {
     const script: any[] = [
       text({ about: ABOUT }), text({ categories: ["Health & Wellness"] }),
       text({ offers: [{ kind: "code", code: "SNORES10", discount_type: "percent", value: 10, min_order: null, product: null, first_order_only: false, ends: null, quote: "Use code SNORES10 for 10% off sitewide" }] }),
-      text({ offers: [{ kind: "code", code: "SNORES10", discount_type: "percent", value: 10, min_order: null, product: null, first_order_only: false, ends: null, quote: "Use code SNORES10 for 10% off sitewide" }] }),
       [call("1", "web_search", { q: "snorestop promo code" })],
       [call("2", "report_offer", { kind: "code", code: "BLOG25", discount_type: "percent", value: 25, min_order: null, ends: null, source_url: "https://sleepblog.example/snorestop", quote: "Readers get 25% off with BLOG25" }),
        call("3", "report_offer", { kind: "code", code: "MADEUP50", discount_type: "percent", value: 50, min_order: null, ends: null, source_url: "https://sleepblog.example/snorestop", quote: "Take 50% off with MADEUP50" })],
