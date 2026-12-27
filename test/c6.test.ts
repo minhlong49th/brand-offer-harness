@@ -92,6 +92,12 @@ describe("recheckSources", () => {
     expect(r.kept.map(x => x.code)).toEqual(["A10"]);
     expect(r.dropped.map(x => [x.c.code, x.reason])).toEqual([["B20", "expired_near_code"], ["C30", "quote_not_on_page"]]);
   });
+
+  it("matches a quote copied from text where two blocks ran together", async () => {
+    const f: Fetcher = async () => new Response("<div>Use code</div><div>WELCOME10</div><div>for 10% off your first order</div>");
+    const r = await recheckSources([cand({ code: "WELCOME10", evidence: { url: "https://blog.example/w", quote: "Use codeWELCOME10for 10% off", fetched_at: "" } })], f);
+    expect(r.kept.map(x => x.code)).toEqual(["WELCOME10"]);
+  });
 });
 
 describe("search agent", () => {

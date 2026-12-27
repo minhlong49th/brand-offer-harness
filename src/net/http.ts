@@ -64,8 +64,13 @@ export async function get(url: string, opts: GetOptions = {}): Promise<Response>
     const res = await once(u, opts, method, body);
     const loc = res.headers.get("location");
     if (res.status >= 300 && res.status < 400 && loc) {
-      u = new URL(loc, u);
-      if (res.status !== 307 && res.status !== 308) { method = "GET"; body = undefined; }
+      const next = new URL(loc, u);
+      // Đổi host mà giữ nguyên đường dẫn (vd. a.com -> www.a.com) là chuyển sang tên chuẩn của cùng site,
+      // nên giữ POST và body. Không giữ thì /cart/add.js thành GET, giỏ trống và mọi code bị báo là không áp được.
+      const sameRequestElsewhere = next.pathname === u.pathname && next.search === u.search && next.host !== u.host;
+      if (res.status !== 307 && res.status !== 308 && !sameRequestElsewhere) { method = "GET"; body = undefined; }
+      await res.body?.cancel().catch(() => undefined);
+      u = next;
       continue;
     }
     return res;

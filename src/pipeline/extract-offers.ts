@@ -19,6 +19,7 @@ const RawOffer = z.object({
 export const ExtractResult = z.object({ offers: z.array(RawOffer).max(15) });
 
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
+import { loose, quoteOnPage } from "./quote-match.js";
 
 export interface Dropped { offer: z.infer<typeof RawOffer>; reason: string }
 
@@ -36,9 +37,9 @@ export async function extractOffers(pages: Page[], currency: string | null, gw: 
   const candidates: Candidate[] = [];
   const dropped: Dropped[] = [];
   for (const o of res.offers) {
-    const page = parts.find(x => norm(x.s).includes(norm(o.quote)));
+    const page = parts.find(x => norm(x.s).includes(norm(o.quote))) ?? parts.find(x => quoteOnPage(o.quote, x.s));
     if (!o.quote.trim() || !page) { dropped.push({ offer: o, reason: "quote_not_on_page" }); continue; }
-    if (o.kind === "code" && (!o.code || !norm(o.quote).includes(norm(o.code)))) { dropped.push({ offer: o, reason: "code_not_in_quote" }); continue; }
+    if (o.kind === "code" && (!o.code || !loose(o.quote).includes(loose(o.code)))) { dropped.push({ offer: o, reason: "code_not_in_quote" }); continue; }
     if (o.kind === "deal" && o.code) { dropped.push({ offer: o, reason: "deal_with_code" }); continue; }
     if ((o.discount_type === "percent" || o.discount_type === "up_to_percent") && (o.value === null || o.value <= 0 || o.value > 100)) {
       dropped.push({ offer: o, reason: "bad_percent" }); continue;

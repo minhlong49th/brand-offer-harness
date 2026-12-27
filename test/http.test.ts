@@ -39,6 +39,30 @@ describe("get", () => {
     expect(await jar.getCookieString("https://www.brand-b.test/")).toContain("cart=1");
   });
 
+  it("keeps POST and body when a store moves the same path to its www host", async () => {
+    const seen: string[] = [];
+    const f = (async (input: string | URL | Request, init?: RequestInit) => {
+      const href = input instanceof URL ? input.href : String(input);
+      seen.push(`${init?.method} ${href} ${init?.body ?? ""}`);
+      if (href === "https://brand-c.test/cart/add.js") return new Response(null, { status: 301, headers: { location: "https://www.brand-c.test/cart/add.js" } });
+      return Response.json({ ok: true });
+    }) as typeof fetch;
+    await get("https://brand-c.test/cart/add.js", { fetchImpl: f, method: "POST", body: "{\"id\":1}", contentType: "application/json" });
+    expect(seen[1]).toBe('POST https://www.brand-c.test/cart/add.js {"id":1}');
+  });
+
+  it("turns POST into GET when a 302 goes to another page", async () => {
+    const seen: string[] = [];
+    const f = (async (input: string | URL | Request, init?: RequestInit) => {
+      const href = input instanceof URL ? input.href : String(input);
+      seen.push(`${init?.method} ${href}`);
+      if (href === "https://brand-d.test/localization") return new Response(null, { status: 302, headers: { location: "https://brand-d.test/" } });
+      return new Response("home");
+    }) as typeof fetch;
+    await get("https://brand-d.test/localization", { fetchImpl: f, method: "POST", body: "x=1", contentType: "application/x-www-form-urlencoded" });
+    expect(seen[1]).toBe("GET https://brand-d.test/");
+  });
+
   it("spaces requests to one host by per_domain_rps", async () => {
     const f = fakeFetch({ "https://brand-c.test/a": () => new Response("a"), "https://brand-c.test/b": () => new Response("b") });
     const t0 = Date.now();
