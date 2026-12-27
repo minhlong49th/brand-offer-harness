@@ -7,17 +7,31 @@ export type PageKind = "home" | "sale" | "shipping" | "policy" | "other";
 export interface Page { url: string; kind: PageKind; text: string; sha256: string; jsRendered: boolean }
 
 const SHOPIFY_PATHS = ["/collections/sale", "/policies/shipping-policy", "/pages/shipping"];
-const LINK_HINT = /(sale|offer|promo|discount|deal|clearance|shipping|bundle|gift)/i;
-const MAX_EXTRA_PAGES = 6;
+/** Trang hay có code đăng ký email, code khách mới, chương trình giảm giá; đoán sau cùng, trang 404 bỏ qua. */
+const SHOPIFY_GUESSES = ["/pages/faq", "/pages/faqs", "/pages/promotions", "/pages/offers", "/pages/discounts"];
+const LINK_HINT = /(sale|offer|promo|discount|deal|clearance|shipping|bundle|gift|coupon|code|faq|newsletter|subscribe|rewards|welcome|student|military)/i;
+const MAX_EXTRA_PAGES = 10;
+/** Thanh thông báo, popup đăng ký email và khung giảm giá: thường có code mà phần thân trang không nhắc tới. */
+const PROMO_SELECTOR = [
+  '[class*="announcement"]', '[class*="promo"]', '[class*="banner"]', '[class*="marquee"]', '[class*="ticker"]',
+  '[class*="newsletter"]', '[id*="newsletter"]', '[class*="popup"]', '[id*="popup"]', '[class*="modal"]',
+  '[class*="coupon"]', '[class*="discount"]', '[class*="klaviyo"]', '[class*="privy"]',
+].join(", ");
 
 export const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
 export function readable(html: string): string {
   const $ = cheerio.load(html);
-  const promo = $('[class*="announcement"], [class*="promo"], [class*="banner"], [class*="marquee"]')
-    .map((_, el) => $(el).text()).get().join(" ");
+  const blockText = (el: Parameters<typeof $>[0]) => { const c = $(el).clone(); c.find("script, style, svg").remove(); c.find("br, p, div, li").append(" "); return c.text(); };
+  const promo = $(PROMO_SELECTOR).map((_, el) => blockText(el)).get().join(" ");
+  // Popup và drawer của theme Shopify hay nằm trong <template>, chữ trong đó không có trong $("body").text().
+  const templ = $("template").map((_, el) => {
+    const inner = $(el).html() ?? "";
+    if (!/(off|code|discount|coupon|free shipping|sign up|subscribe)/i.test(inner)) return "";
+    const t = cheerio.load(inner); t("script, style, svg").remove(); return t.root().text();
+  }).get().join(" ");
   $("script, style, noscript, template, svg").remove();
-  return `${promo} ${$("body").text()}`.replace(/\s+/g, " ").trim();
+  return `${promo} ${templ} ${$("body").text()}`.replace(/\s+/g, " ").trim();
 }
 
 /** Trang chỉ có khung, nội dung dựng bằng JS: ít chữ mà nhiều script. */
@@ -48,12 +62,13 @@ function sameSite(home: string, href: string): string | null {
 export async function collectPages(p: Pick<Probe, "home" | "platform" | "$" | "html">, jar: CookieJar, fetcher: Fetcher): Promise<Page[]> {
   const urls = new Set<string>();
   if (p.platform === "shopify") for (const x of SHOPIFY_PATHS) { const u = sameSite(p.home, x); if (u) urls.add(u); }
-  p.$("header a, nav a, footer a").each((_, a) => {
+  p.$(`header a, nav a, footer a, ${PROMO_SELECTOR.split(", ").map(x => `${x} a`).join(", ")}`).each((_, a) => {
     const href = p.$(a).attr("href"); const text = p.$(a).text();
     if (!href || !(LINK_HINT.test(href) || LINK_HINT.test(text))) return;
     const u = sameSite(p.home, href);
     if (u && u !== p.home) urls.add(u);
   });
+  if (p.platform === "shopify") for (const x of SHOPIFY_GUESSES) { const u = sameSite(p.home, x); if (u) urls.add(u); }
   const homeText = readable(p.html);
   const pages: Page[] = [{ url: p.home, kind: "home", text: homeText, sha256: sha256(homeText), jsRendered: looksJsRendered(p.html) }];
   for (const url of [...urls].slice(0, MAX_EXTRA_PAGES)) {
