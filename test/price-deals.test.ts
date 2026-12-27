@@ -7,8 +7,8 @@ const v = (price: string, was: string | null, available = true) => ({ price, com
 
 describe("productDiscount", () => {
   it("takes the largest discount over variants in stock, rounded down", () => {
-    expect(productDiscount({ variants: [v("75.00", "100.00"), v("90.00", "100.00")] })).toEqual({ max: 25, min: 10 });
-    expect(productDiscount({ variants: [v("10.00", "30.00", false), v("27.00", "30.00")] })).toEqual({ max: 10, min: 10 });
+    expect(productDiscount({ variants: [v("75.00", "100.00"), v("90.00", "100.00")] })).toEqual({ max: 25, min: 10, amount: 25 });
+    expect(productDiscount({ variants: [v("10.00", "30.00", false), v("27.00", "30.00")] })).toEqual({ max: 10, min: 10, amount: 3 });
     expect(productDiscount({ variants: [v("20.00", null), v("20.00", "20.00")] })).toBeNull();
   });
 });
@@ -91,5 +91,33 @@ describe("priceDeals skips non-retail collections and products", () => {
     };
     const r = await priceDeals("shop.com", fetcher, { maxCollections: 8, collectionDeals: 2, productDeals: 2, minPercent: 10 });
     expect(r.candidates.map(c => c.product)).toEqual(["Bags", "Tote"]);
+  });
+});
+
+describe("priceDeals with menu collections and amounts", () => {
+  const data: Record<string, unknown> = {
+    "/collections.json?limit=250": { collections: [
+      { title: "Big", handle: "big", products_count: 90 },
+      { title: "Brackets", handle: "brackets", products_count: 4 } ] },
+    "/collections/big/products.json?limit=250": { products: [{ title: "A", handle: "a", variants: [v("90", "100")] }, { title: "B", handle: "b", variants: [v("90", "100")] }] },
+    "/collections/brackets/products.json?limit=250": { products: [{ title: "C", handle: "c", variants: [v("77", "100")] }, { title: "D", handle: "d", variants: [v("80", "100")] }] },
+    "/products.json?limit=250": { products: [
+      { title: "Travel Bundle", handle: "travel-bundle", variants: [v("276.00", "400.00")] },
+      { title: "Socks", handle: "socks", variants: [v("6.00", "10.00")] } ] },
+  };
+  const fetcher: Fetcher = async url => {
+    const u = new URL(url); const path = u.pathname + u.search;
+    return path in data ? new Response(JSON.stringify(data[path])) : new Response("nf", { status: 404 });
+  };
+  it("reads menu collections first, even when they are small", async () => {
+    const r = await priceDeals("shop.com", fetcher, { maxCollections: 1, collectionDeals: 1, productDeals: 0, minPercent: 10, navCollections: ["brackets"] });
+    expect(r.candidates.map(c => c.product)).toEqual(["Brackets"]);
+  });
+  it("writes a dollar deal for big savings only when the store currency matches the market", async () => {
+    const same = await priceDeals("shop.com", fetcher, { maxCollections: 0, collectionDeals: 0, productDeals: 2, minPercent: 10, sameCurrency: true, minAmount: 50 });
+    expect(same.candidates.map(c => [c.discount_type, c.value, c.product])).toEqual([["percent", 40, "Socks"], ["amount", 124, "Travel Bundle"]]);
+    expect(makeTitle(same.candidates[1]!, "US")).toBe("$124 Off Travel Bundle");
+    const other = await priceDeals("shop.com", fetcher, { maxCollections: 0, collectionDeals: 0, productDeals: 2, minPercent: 10, sameCurrency: false });
+    expect(other.candidates.map(c => c.discount_type)).toEqual(["percent", "percent"]);
   });
 });

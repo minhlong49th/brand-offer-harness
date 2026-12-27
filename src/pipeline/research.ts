@@ -11,6 +11,8 @@ import { brandStep, type BrandDraft } from "./brand-step.js";
 import { pickCategories } from "./categories.js";
 import { extractOffers, type Dropped } from "./extract-offers.js";
 import { priceDeals } from "./price-deals.js";
+
+const MARKET_CURRENCY: Record<string, string> = { US: "USD", UK: "GBP", CA: "CAD", AU: "AUD", DE: "EUR", EU: "EUR" };
 import type { Fetcher } from "./probe.js";
 
 export interface ResearchResult {
@@ -75,7 +77,9 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
     const pd = cfg().price_deals;
     if (pd.enabled && d.platform === "shopify") {
       const got = await priceDeals(d.domain, deps.fetcher ?? httpGet, { maxCollections: pd.max_collections,
-        collectionDeals: pd.collection_deals, productDeals: pd.product_deals, minPercent: pd.min_percent })
+        collectionDeals: pd.collection_deals, productDeals: pd.product_deals, minPercent: pd.min_percent,
+        navCollections: step.draft.nav_collections ?? [], minAmount: pd.min_amount,
+        sameCurrency: Boolean(d.currency && d.market && MARKET_CURRENCY[d.market] === d.currency.toUpperCase()) })
         .catch(e => ({ candidates: [], review: [`price_deals_failed: ${String(e).slice(0, 120)}`] }));
       candidates.push(...got.candidates); review.push(...got.review);
     }

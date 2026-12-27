@@ -19,6 +19,8 @@ export interface BrandDraft {
   evidence: Record<string, { url: string; quote: string; source?: string }>;
   notes: string[];
   pages: Page[];
+  /** Handle của các collection có link trên header, menu và footer trang chủ, theo thứ tự xuất hiện. */
+  nav_collections?: string[];
 }
 
 export type StepResult = { ok: true; draft: BrandDraft } | { ok: false; review: string; link: string };
@@ -49,6 +51,17 @@ export async function brandStep(link: string, fetcher: Fetcher = httpGet): Promi
       domain: r.domain, affiliate_link: link, platform: p.platform, currency: p.currency,
       presentment_currency: p.presentmentCurrency, market: m.market, brand_type: bt,
       brand: name?.value ?? null, logo: logo.logo?.value ?? null, evidence, notes, pages,
+      nav_collections: navCollections(p.navHrefs),
     },
   };
+}
+
+/** Lấy handle /collections/<handle> từ các link điều hướng, bỏ trùng, giữ thứ tự. */
+export function navCollections(hrefs: string): string[] {
+  const out: string[] = [];
+  for (const m of hrefs.matchAll(/\/collections\/([a-z0-9][a-z0-9-]*)(?=[/?#"'\s]|$)/gi)) {
+    const h = m[1]!.toLowerCase();
+    if (!out.includes(h)) out.push(h);
+  }
+  return out;
 }

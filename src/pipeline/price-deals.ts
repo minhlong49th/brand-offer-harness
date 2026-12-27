@@ -6,9 +6,15 @@ import type { Fetcher } from "./probe.js";
  * của store, không thêm vào giỏ. Ra hai loại, giống cách đáp án mẫu ghi:
  * - "Up to X% Off <collection>": mức giảm lớn nhất trong một collection có ít nhất 2 sản phẩm đang giảm.
  * - "X% Off <sản phẩm>": sản phẩm (thường là bundle) giảm nhiều nhất.
- * Chỉ dùng phần trăm, vì products.json trả giá theo tiền của store, có thể khác tiền của market.
+ * products.json trả giá theo tiền của store, nên deal số tiền chỉ ra khi tiền của store trùng tiền của market.
  */
-export interface PriceDealOpts { maxCollections: number; collectionDeals: number; productDeals: number; minPercent: number }
+export interface PriceDealOpts {
+  maxCollections: number; collectionDeals: number; productDeals: number; minPercent: number;
+  /** Collection có link trên menu của store, đọc trước. */
+  navCollections?: string[];
+  /** Tiền của store trùng tiền của market: khi đó sản phẩm giảm từ minAmount trở lên ra deal "$X Off". */
+  sameCurrency?: boolean; minAmount?: number;
+}
 
 interface Variant { price?: string | number; compare_at_price?: string | number | null; available?: boolean }
 interface Product { title?: string; handle?: string; variants?: Variant[] }
@@ -19,17 +25,19 @@ const SKIP = /^(all|frontpage|home|home-page|homepage|all-products|shop-all|new|
 const NOT_RETAIL = /\b(wholesale|b2b|trade[- ]only|bulk[- ]order|warehouse|open[- ]box|refurbished|renewed|pre[- ]?owned|second[- ]hand|damaged|staff[- ]only|employee[- ]only|vip[- ]only|members?[- ]only|order[- ]form)\b/i;
 
 /** Mức giảm lớn nhất và nhỏ nhất (phần trăm, làm tròn xuống) trên các biến thể còn hàng của một sản phẩm. */
-export function productDiscount(p: Product): { max: number; min: number } | null {
+export function productDiscount(p: Product): { max: number; min: number; amount: number } | null {
   const pcts: number[] = [];
+  let amount = 0;
   for (const v of p.variants ?? []) {
     if (v.available === false) continue;
     const price = Number(v.price), was = Number(v.compare_at_price);
     if (!Number.isFinite(price) || !Number.isFinite(was) || was <= 0 || price <= 0 || was <= price) { pcts.push(0); continue; }
     pcts.push(Math.floor(((was - price) / was) * 100));
+    amount = Math.max(amount, Math.round((was - price) * 100) / 100);
   }
   if (!pcts.length) return null;
   const max = Math.max(...pcts);
-  return max > 0 && max < 100 ? { max, min: Math.min(...pcts) } : null;
+  return max > 0 && max < 100 ? { max, min: Math.min(...pcts), amount } : null;
 }
 
 /** Tên cho title (title tối đa 60 ký tự, phần đầu "Up to 50% Off " chiếm khoảng 15): giữ 40 ký tự, cắt ở ranh giới từ. */
@@ -61,14 +69,18 @@ export async function priceDeals(domain: string, fetcher: Fetcher, o: PriceDealO
 
   // Collection
   const cols = (await json<{ collections?: Collection[] }>(fetcher, `${base}/collections.json?limit=250`))?.collections ?? [];
+  const nav = (o.navCollections ?? []).map(h => h.toLowerCase());
+  const navRank = (h: string) => { const i = nav.indexOf(h.toLowerCase()); return i < 0 ? Infinity : i; };
+  const saleish = (h: string) => (/sale|clearance|outlet|deal|offer/i.test(h) ? 0 : 1);
   const picked = cols.filter(c => c.handle && !SKIP.test(c.handle) && !NOT_RETAIL.test(`${c.handle} ${c.title ?? ""}`.replace(/-/g, " ")) && (c.products_count ?? 1) > 1)
-    .sort((a, b) => (/sale|clearance|outlet|deal|offer/i.test(b.handle!) ? 1 : 0) - (/sale|clearance|outlet|deal|offer/i.test(a.handle!) ? 1 : 0)
+    // Thứ tự: collection sale, rồi collection có link trên menu (theo thứ tự menu), rồi collection nhiều sản phẩm nhất.
+    .sort((a, b) => saleish(a.handle!) - saleish(b.handle!) || navRank(a.handle!) - navRank(b.handle!)
       || (b.products_count ?? 0) - (a.products_count ?? 0))
     .slice(0, o.maxCollections);
   const colDeals: { c: Candidate; pct: number; n: number }[] = [];
   for (const col of picked) {
     const prods = (await json<{ products?: Product[] }>(fetcher, `${base}/collections/${col.handle}/products.json?limit=250`))?.products ?? [];
-    const ds = prods.map(productDiscount).filter((x): x is { max: number; min: number } => x !== null && x.max >= o.minPercent);
+    const ds = prods.map(productDiscount).filter((x): x is NonNullable<ReturnType<typeof productDiscount>> => x !== null && x.max >= o.minPercent);
     if (ds.length < 2) continue;
     const pct = Math.max(...ds.map(x => x.max));
     const name = clean(col.title ?? col.handle!);
@@ -86,11 +98,16 @@ export async function priceDeals(domain: string, fetcher: Fetcher, o: PriceDealO
   // Sản phẩm
   const prods = (await json<{ products?: Product[] }>(fetcher, `${base}/products.json?limit=250`))?.products ?? [];
   const top = prods.map(p => ({ p, d: productDiscount(p) }))
-    .filter((x): x is { p: Product; d: { max: number; min: number } } => x.d !== null && x.d.max >= o.minPercent && Boolean(x.p.handle && x.p.title)
+    .filter((x): x is { p: Product; d: NonNullable<ReturnType<typeof productDiscount>> } => x.d !== null && x.d.max >= o.minPercent && Boolean(x.p.handle && x.p.title)
       && !NOT_RETAIL.test(`${x.p.title} ${x.p.handle}`.replace(/-/g, " ")))
     .sort((a, b) => b.d.max - a.d.max).slice(0, o.productDeals);
   for (const { p, d } of top) {
     const name = clean(p.title!);
+    // Sản phẩm giá cao (bundle, máy) giảm nhiều tiền thì ghi số tiền, như "Save $124 on Travel Bundle" trong đáp án.
+    if (o.sameCurrency && d.amount >= (o.minAmount ?? 50)) {
+      out.push(deal("amount", d.amount, name, `/products/${p.handle}`, `"${name}" is ${d.amount} below its compare-at price`));
+      continue;
+    }
     out.push(deal(d.min === d.max ? "percent" : "up_to_percent", d.max, name, `/products/${p.handle}`,
       `"${name}" is below its compare-at price, ${d.min === d.max ? "" : "up to "}${d.max}% off`));
   }

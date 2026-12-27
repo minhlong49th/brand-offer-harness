@@ -1,6 +1,7 @@
 import * as cheerio from "cheerio";
 import { CookieJar } from "tough-cookie";
 import { describe, expect, it } from "vitest";
+import { navCollections } from "../src/pipeline/brand-step.js";
 import { collectPages, readable } from "../src/pipeline/collect-pages.js";
 import type { Fetcher } from "../src/pipeline/probe.js";
 
@@ -42,5 +43,12 @@ describe("collectPages", () => {
     expect(asked.filter(p => p === "/pages/faq")).toHaveLength(1);
     expect(pages.map(p => p.url)).toEqual([home, "https://shop.test/pages/faq", "https://shop.test/pages/student-discount"]);
     expect(pages[1]!.text).toContain("HELLO10");
+  });
+});
+
+describe("navCollections", () => {
+  it("lists collection handles from menu links once, in order", () => {
+    expect(navCollections('/collections/brackets /collections/mini-storage?page=2 https://shop.com/collections/brackets /products/x /collections/all'))
+      .toEqual(["brackets", "mini-storage", "all"]);
   });
 });
