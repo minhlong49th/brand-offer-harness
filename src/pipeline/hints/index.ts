@@ -4,6 +4,7 @@ import { robotsAllows } from "../../net/robots.js";
 import { search, searchConfigured, type SearchHit } from "../../net/search.js";
 import type { Candidate } from "../../schema.js";
 import type { Fetcher } from "../probe.js";
+import { goodshopUrl, parseGoodshop } from "./goodshop.js";
 import { LayoutError, parseHintPage, type SiteRules } from "./parse.js";
 
 export const HINT_SITES: SiteRules[] = [
@@ -38,7 +39,25 @@ export async function collectHints(brand: string, domain: string, fetcher: Fetch
   const find = deps.search ?? search;
   const sleep = deps.sleep ?? (ms => new Promise(r => setTimeout(r, ms)));
   const out: HintResult = { candidates: [], review: [] };
-  if (!deps.search && !searchConfigured()) return { candidates: [], review: ["hint sites skipped: search not configured"] };
+  // Goodshop: URL theo domain nên không tốn lượt tìm; 404 là trang chưa có store này, bỏ qua không ghi review.
+  const gs = c.hints.goodshop;
+  if (gs?.enabled) {
+    try {
+      const url = goodshopUrl(domain);
+      if (!(await robotsAllows(url, fetcher))) out.review.push(`goodshop: robots.txt disallows ${new URL(url).pathname}`);
+      else {
+        await spaced("goodshop.com", gs.min_interval_s ?? 10, sleep);
+        const res = await fetcher(url, { accept: "text/html" });
+        if (res.status === 403 || res.status === 429) out.review.push(`goodshop: HTTP ${res.status}, skipped`);
+        else if (res.ok) {
+          const found = parseGoodshop(url, await res.text());
+          out.candidates.push(...found);
+          if (found.length) out.review.push(`goodshop: ${found.length} codes from structured data, unverified`);
+        } else await res.body?.cancel().catch(() => undefined);
+      }
+    } catch (e) { out.review.push(`goodshop: ${String(e).slice(0, 120)}`); }
+  }
+  if (!deps.search && !searchConfigured()) { out.review.push("hint sites skipped: search not configured"); return out; }
   for (const rules of HINT_SITES) {
     const h = c.hints[rules.site];
     if (!h?.enabled) continue;
