@@ -23,7 +23,7 @@ Harness research brand và offer từ affiliate link cho coupon-aggregator. Spec
 
 ```bash
 pnpm install
-pnpm test          # 132 test (test hàng đợi cần redis-server hoặc TEST_REDIS_URL), gồm migration chạy trên PGlite
+pnpm test          # 136 test (test hàng đợi cần redis-server hoặc TEST_REDIS_URL), gồm migration chạy trên PGlite
 pnpm typecheck
 pnpm harness check-config
 docker compose -f docker-compose.dev.yml up -d && pnpm db:migrate
@@ -34,6 +34,8 @@ Phần trình duyệt cần Playwright, chưa nằm trong package.json để má
 ```bash
 pnpm add playwright && pnpm exec playwright install chromium
 ```
+
+- **Deal từ giá Shopify (27/12/2026):** `pipeline/price-deals.ts` đọc `collections.json` và `products.json` của store (chỉ GET JSON công khai, không thêm giỏ), so giá gốc với giá bán để ra deal "Up to X% Off <collection>" và "X% Off <sản phẩm>". Chỉ dùng phần trăm. Bật tắt và giới hạn ở `price_deals` trong harness.yaml.
 
 Đổi config trên một máy: tạo `config/harness.local.yaml` (đã nằm trong .gitignore) chỉ với các giá trị muốn đổi, rồi đặt `HARNESS_CONFIG=config/harness.local.yaml`. Phần còn lại lấy từ `config/harness.yaml`, nên khi repo thêm mục config mới thì file local không cần sửa.
 

@@ -10,6 +10,7 @@ import { aboutSource, writeAbout } from "./about.js";
 import { brandStep, type BrandDraft } from "./brand-step.js";
 import { pickCategories } from "./categories.js";
 import { extractOffers, type Dropped } from "./extract-offers.js";
+import { priceDeals } from "./price-deals.js";
 import type { Fetcher } from "./probe.js";
 
 export interface ResearchResult {
@@ -71,6 +72,13 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
       const ex = await extractOffers(pages, d.currency, gw, ctx);
       candidates = ex.candidates; dropped = ex.dropped;
     } catch (e) { review.push(`extract_failed: ${String(e)}`); }
+    const pd = cfg().price_deals;
+    if (pd.enabled && d.platform === "shopify") {
+      const got = await priceDeals(d.domain, deps.fetcher ?? httpGet, { maxCollections: pd.max_collections,
+        collectionDeals: pd.collection_deals, productDeals: pd.product_deals, minPercent: pd.min_percent })
+        .catch(e => ({ candidates: [], review: [`price_deals_failed: ${String(e).slice(0, 120)}`] }));
+      candidates.push(...got.candidates); review.push(...got.review);
+    }
   }
   candidates.push(...await store.exclusiveCodes(d.domain));
   return { draft: { ...d, about, categories, existing: Boolean(existing) }, candidates, dropped, review, llm, ctx, reusedOffers };

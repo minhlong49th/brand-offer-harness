@@ -4,6 +4,8 @@ per_domain_rps: 0.2            # tối đa 1 request mỗi 5 giây trên một d
 http_timeout_ms: 15000
 user_agent: "ProductInsightResearchBot/1.0"
 min_offers: 3
+# Deal tính từ giá gốc và giá bán trong products.json của Shopify (chỉ đọc JSON, không thêm giỏ).
+price_deals: { enabled: true, max_collections: 8, collection_deals: 2, product_deals: 2, min_percent: 10 }
 max_offers: 8                  # tối đa offer xuất cho một brand
 max_codes: 5                   # trong đó tối đa 5 offer kind=code
 publish_threshold: 0.6

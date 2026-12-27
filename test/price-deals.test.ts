@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { clean, priceDeals, productDiscount } from "../src/pipeline/price-deals.js";
+import { makeTitle } from "../src/pipeline/title.js";
+import type { Fetcher } from "../src/pipeline/probe.js";
+
+const v = (price: string, was: string | null, available = true) => ({ price, compare_at_price: was, available });
+
+describe("productDiscount", () => {
+  it("takes the largest discount over variants in stock, rounded down", () => {
+    expect(productDiscount({ variants: [v("75.00", "100.00"), v("90.00", "100.00")] })).toEqual({ max: 25, min: 10 });
+    expect(productDiscount({ variants: [v("10.00", "30.00", false), v("27.00", "30.00")] })).toEqual({ max: 10, min: 10 });
+    expect(productDiscount({ variants: [v("20.00", null), v("20.00", "20.00")] })).toBeNull();
+  });
+});
+
+describe("clean", () => {
+  it("keeps short names and cuts long ones at a word", () => {
+    expect(clean("Tennis Racquets")).toBe("Tennis Racquets");
+    expect(clean("ACEMATE S1 Tennis Ball Machine with Remote Control and Battery").length).toBeLessThanOrEqual(40);
+  });
+});
+
+describe("priceDeals", () => {
+  const data: Record<string, unknown> = {
+    "/collections.json?limit=250": { collections: [
+      { title: "All", handle: "all", products_count: 50 },
+      { title: "Tennis Racquets", handle: "tennis-racquets", products_count: 12 },
+      { title: "Pickleball Paddles", handle: "pickleball-paddles", products_count: 8 },
+      { title: "Grips", handle: "grips", products_count: 5 },
+    ] },
+    "/collections/tennis-racquets/products.json?limit=250": { products: [
+      { title: "Pro Staff", handle: "pro-staff", variants: [v("125.00", "250.00")] },
+      { title: "Blade 98", handle: "blade-98", variants: [v("200.00", "250.00")] },
+      { title: "Speed", handle: "speed", variants: [v("199.00", null)] },
+    ] },
+    "/collections/pickleball-paddles/products.json?limit=250": { products: [
+      { title: "Paddle A", handle: "a", variants: [v("75.00", "100.00")] },
+      { title: "Paddle B", handle: "b", variants: [v("80.00", "100.00")] },
+    ] },
+    "/collections/grips/products.json?limit=250": { products: [{ title: "Grip", handle: "grip", variants: [v("5.00", "10.00")] }] },
+    "/products.json?limit=250": { products: [
+      { title: "Travel Bundle", handle: "travel-bundle", variants: [v("200.00", "400.00")] },
+      { title: "Pro Staff", handle: "pro-staff", variants: [v("125.00", "250.00")] },
+      { title: "Socks", handle: "socks", variants: [v("9.50", "10.00")] },
+    ] },
+  };
+  const fetcher: Fetcher = async url => {
+    const path = new URL(url).pathname + new URL(url).search;
+    return path in data ? new Response(JSON.stringify(data[path])) : new Response("nf", { status: 404 });
+  };
+
+  it("makes up-to deals for collections and percent deals for the most discounted products", async () => {
+    const r = await priceDeals("shop.com", fetcher, { maxCollections: 8, collectionDeals: 2, productDeals: 2, minPercent: 10 }, "2026-12-27T00:00:00Z");
+    expect(r.candidates.map(c => [c.discount_type, c.value, c.product])).toEqual([
+      ["up_to_percent", 50, "Tennis Racquets"],
+      ["up_to_percent", 25, "Pickleball Paddles"],
+      ["percent", 50, "Travel Bundle"],
+      ["percent", 50, "Pro Staff"],
+    ]);
+    const first = r.candidates[0]!;
+    expect(first).toMatchObject({ kind: "deal", source: "brand_site", status: "brand_display", target_url: "https://shop.com/collections/tennis-racquets" });
+    expect(makeTitle(first, "US")).toBe("Up to 50% Off Tennis Racquets");
+    expect(makeTitle(r.candidates[2]!, "US")).toBe("50% Off Travel Bundle");
+  });
+
+  it("skips collections with fewer than two discounted products and returns nothing when the store has no JSON", async () => {
+    const r = await priceDeals("shop.com", fetcher, { maxCollections: 8, collectionDeals: 5, productDeals: 0, minPercent: 10 });
+    expect(r.candidates.some(c => c.product === "Grips")).toBe(false);
+    const none = await priceDeals("shop.com", async () => new Response("nf", { status: 404 }), { maxCollections: 8, collectionDeals: 2, productDeals: 2, minPercent: 10 });
+    expect(none.candidates).toEqual([]);
+  });
+});

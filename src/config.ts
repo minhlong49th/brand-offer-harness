@@ -11,6 +11,10 @@ export const HarnessConfig = z.object({
   http_timeout_ms: z.number().int().min(1000),
   user_agent: z.string().min(3),
   min_offers: z.number().int().min(1),
+  price_deals: z.object({ enabled: z.boolean(), max_collections: z.number().int().min(0).max(20),
+    collection_deals: z.number().int().min(0).max(5), product_deals: z.number().int().min(0).max(5),
+    min_percent: z.number().min(1).max(90) })
+    .default({ enabled: true, max_collections: 8, collection_deals: 2, product_deals: 2, min_percent: 10 }),
   max_offers: z.number().int().min(1),
   max_codes: z.number().int().min(0),
   publish_threshold: z.number().min(0).max(1),
