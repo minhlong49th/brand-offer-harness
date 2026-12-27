@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { collectHints, _resetHintSpacing } from "../src/pipeline/hints/index.js";
-import { goodshopUrl, parseGoodshop } from "../src/pipeline/hints/goodshop.js";
+import { foreignOffer, goodshopUrl, parseGoodshop } from "../src/pipeline/hints/goodshop.js";
 import type { Fetcher } from "../src/pipeline/probe.js";
 
 process.env.HARNESS_CONFIG = "config/harness.yaml";
@@ -45,5 +45,21 @@ describe("collectHints with Goodshop", () => {
     expect(r2.candidates).toEqual([]);
     expect(r2.review.some(x => x.startsWith("goodshop"))).toBe(false);
     expect(asked.every(u => !u.includes("simplycodes") && !u.includes("worthepenny"))).toBe(true);
+  });
+});
+
+describe("foreignOffer (names seen on Goodshop's Sephora page, Dec 27 2026)", () => {
+  const drop = (t: string) => foreignOffer(t, "Sephora", "sephora.com", "2026-12-27");
+  it("keeps Sephora's own offers", () => {
+    for (const t of ["$45 order for vib & rouge", "$30 merchandise purchase.", "coupon code for free shipping on orders",
+      "coupon code for 20% off all fragrance", "coupon code for $75 in one transaction to earn", "20% off at Sephora.com",
+      "Free gift at checkout", "coupon code for 20% off storewide"])
+      expect(drop(t)).toBeNull();
+  });
+  it("drops offers that name another store or an old year", () => {
+    expect(drop("50% off select items at bodybuilding.com")).toMatch(/bodybuilding/);
+    expect(drop("30% off sitewide christmas sale at jcpenney")).toMatch(/jcpenney/);
+    expect(drop("20% off all orders at the body shop")).toMatch(/body shop/);
+    expect(drop("coupon code for 10% off until november 18, 2019")).toMatch(/2019/);
   });
 });

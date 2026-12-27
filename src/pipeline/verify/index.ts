@@ -2,6 +2,7 @@ import { CookieJar } from "tough-cookie";
 import { cfg } from "../../config.js";
 import type { BrowserDriver } from "../../browser/driver.js";
 import type { Candidate } from "../../schema.js";
+import { RANK } from "../dedupe.js";
 import type { Fetcher, Platform } from "../probe.js";
 import { NEEDS_AGENT, verifyBrowser } from "./browser.js";
 import { verifyShopify } from "./shopify.js";
@@ -16,7 +17,11 @@ import { verifyWoo } from "./woocommerce.js";
  */
 export async function verifyAll(domain: string, platform: Platform, market: string | null, cands: Candidate[], fetcher: Fetcher,
   opts: { driver?: BrowserDriver } = {}): Promise<{ cands: Candidate[]; outcome: VerifyOutcome }> {
-  const codes = cands.filter(c => c.kind === "code" && c.source !== "exclusive" && c.code);
+  // Mỗi code thử một lần, nguồn mạnh trước (trang brand trước trang coupon), vì mỗi brand chỉ thử tối đa max_codes_per_brand code.
+  const seen = new Set<string>();
+  const codes = cands.filter(c => c.kind === "code" && c.source !== "exclusive" && c.code)
+    .sort((a, b) => RANK.indexOf(a.source) - RANK.indexOf(b.source))
+    .filter(c => { const k = c.code!.toUpperCase(); if (seen.has(k)) return false; seen.add(k); return true; });
   if (!codes.length) return { cands, outcome: { checks: [] } };
   const ctx = { domain, base: `https://${domain}`, market, jar: new CookieJar(), fetcher };
   let outcome: VerifyOutcome;

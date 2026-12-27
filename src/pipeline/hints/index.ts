@@ -50,9 +50,11 @@ export async function collectHints(brand: string, domain: string, fetcher: Fetch
         const res = await fetcher(url, { accept: "text/html" });
         if (res.status === 403 || res.status === 429) out.review.push(`goodshop: HTTP ${res.status}, skipped`);
         else if (res.ok) {
-          const found = parseGoodshop(url, await res.text());
+          const dropped: string[] = [];
+          const found = parseGoodshop(url, await res.text(), undefined, { brand, domain }, dropped);
           out.candidates.push(...found);
           if (found.length) out.review.push(`goodshop: ${found.length} codes from structured data, unverified`);
+          if (dropped.length) out.review.push(`goodshop: dropped ${dropped.length} codes for other stores or old dates: ${dropped.slice(0, 8).join(", ")}`);
         } else await res.body?.cancel().catch(() => undefined);
       }
     } catch (e) { out.review.push(`goodshop: ${String(e).slice(0, 120)}`); }
