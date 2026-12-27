@@ -35,7 +35,7 @@ Phần trình duyệt cần Playwright, chưa nằm trong package.json để má
 pnpm add playwright && pnpm exec playwright install chromium
 ```
 
-- **Deal từ giá Shopify (27/12/2026):** `pipeline/price-deals.ts` đọc `collections.json` và `products.json` của store (chỉ GET JSON công khai, không thêm giỏ), so giá gốc với giá bán để ra deal "Up to X% Off <collection>" và "X% Off <sản phẩm>". Chỉ dùng phần trăm. Bật tắt và giới hạn ở `price_deals` trong harness.yaml.
+- **Deal từ giá Shopify (27/12/2026):** `pipeline/price-deals.ts` đọc `collections.json` và `products.json` của store (chỉ GET JSON công khai, không thêm giỏ), so giá gốc với giá bán để ra deal "Up to X% Off <collection>" và "X% Off <sản phẩm>". Collection có link trên menu store được đọc trước. Sản phẩm giảm từ min_amount trở lên ra deal "$X Off" khi tiền của store trùng tiền của market, còn lại dùng phần trăm. Bật tắt và giới hạn ở `price_deals` trong harness.yaml.
 
 Đổi config trên một máy: tạo `config/harness.local.yaml` (đã nằm trong .gitignore) chỉ với các giá trị muốn đổi, rồi đặt `HARNESS_CONFIG=config/harness.local.yaml`. Phần còn lại lấy từ `config/harness.yaml`, nên khi repo thêm mục config mới thì file local không cần sửa.
 
