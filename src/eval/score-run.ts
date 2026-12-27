@@ -30,7 +30,8 @@ export function dealMatches(g: GoldOffer, o: { kind: string; discount_type: stri
   const pct = new Set(["percent", "up_to_percent"]);
   const sameType = gt === o.discount_type || (pct.has(gt ?? "") && pct.has(o.discount_type));
   if (!sameType) return false;
-  if (o.discount_type === "free_shipping" || o.discount_type === "free_trial") return near(g.min_order, o.min_order, 1);
+  // Đáp án không ghi đơn tối thiểu nghĩa là chưa ghi chi tiết, không phải "không có đơn tối thiểu".
+  if (o.discount_type === "free_shipping" || o.discount_type === "free_trial") return g.min_order == null || near(g.min_order, o.min_order, 1);
   if (o.discount_type === "other") return true;
   return near(g.value, o.value, 1);
 }

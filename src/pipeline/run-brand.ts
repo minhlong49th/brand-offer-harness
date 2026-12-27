@@ -1,3 +1,4 @@
+import { filterDeals } from "./deal-filter.js";
 import { cfg } from "../config.js";
 import { memoryStore } from "../db/store.js";
 import type { BrandOut } from "../export/csv.js";
@@ -68,6 +69,9 @@ export async function runBrand(link: string, deps: ResearchDeps = {}): Promise<B
       if (checked.kept.length) review.push(`search agent added ${checked.kept.length} unverified offers`);
     } catch (e) { review.push(`topup_failed: ${String(e).slice(0, 160)}`); }
   }
+  const fd = filterDeals(cands);
+  cands = fd.kept;
+  for (const x of fd.dropped) review.push(`deal dropped (${x.reason}): ${x.c.evidence.quote.slice(0, 80)}`);
   let verified: VerifyOutcome | null = null;
   if (c.verify.enabled && d.market) {
     try {
