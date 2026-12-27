@@ -33,7 +33,9 @@ export async function brandStep(link: string, fetcher: Fetcher = httpGet): Promi
   const p = await probe(r.domain, jar, fetcher);
   const notes: string[] = [];
   if (p.status >= 400) notes.push(`home_status_${p.status}`);
-  const m = decideMarketWithDomain(p.currency, p);
+  // Trang lỗi (403, 429, trang chặn bot) không phải trang của store: không đoán market từ chữ trên đó.
+  // Lần chạy 8 đoán drinksupermarket.com là US từ lang="en-us" của trang 403.
+  const m = decideMarketWithDomain(p.currency, p.status >= 400 ? { lang: null, domain: p.domain } : p);
   if (!m.market) notes.push("market_unknown");
   else if (m.reason.startsWith("guessed")) notes.push(`market_guessed: ${m.market} (${m.reason.slice(9)})`);
   const bt = decideBrandType(p);
