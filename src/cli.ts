@@ -1,4 +1,5 @@
 import { loadConfig } from "./config.js";
+import { fatalCode } from "./fatal.js";
 import { probeFixtures } from "./eval/probe-fixtures.js";
 import { log } from "./log.js";
 import { brandStep } from "./pipeline/brand-step.js";
@@ -144,4 +145,17 @@ async function main() {
   }
 }
 
-main().catch(e => { log.error({ err: String(e) }, "failed"); process.exitCode = 1; });
+const die = (kind: string) => (e: unknown) => {
+  const code = fatalCode(e);
+  const err = e as { code?: string; message?: string; stack?: string };
+  console.error(`[harness] ${kind} (mã ${code}): ${err?.code ?? ""} ${err?.message ?? String(e)}`);
+  if (err?.stack) console.error(err.stack);
+  process.exit(code);
+};
+process.on("uncaughtException", die("lỗi không bắt được"));
+process.on("unhandledRejection", die("promise bị từ chối"));
+main().catch(e => {
+  // Lệnh chạy lâu thì thoát hẳn với mã theo loại lỗi; lệnh ngắn giữ hành vi cũ.
+  if (cmd === "api" || cmd === "worker") return die("không khởi động được")(e);
+  log.error({ err: String(e) }, "failed"); process.exitCode = 1;
+});
