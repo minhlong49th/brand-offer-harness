@@ -15,13 +15,14 @@ Harness research brand và offer từ affiliate link cho coupon-aggregator. Spec
 - **C7 (code xong):** trọng số bảng điểm nằm trong `scoring` của `harness.yaml`; đổi ngưỡng hay trọng số không cần sửa code, và mỗi lần đổi được ghi vào `threshold_history` ở lần chạy sau. Bảng `offers` giữ một dòng cho mỗi offer qua các lần chạy, kèm `needs_review`, `review_reasons` (hint_only, cart_failed, unverifiable, title_by_model) và `decision`. Long đặt `decision` = approve hoặc reject trong NocoDB (view `v_review_offers`), có thể sửa giá trị trước khi approve: approve được đăng với giá trị Long sửa, reject bị giữ lại tới khi trang nguồn đổi. Brand có `needs_review` với market_unknown, brand_type_unknown, few_offers; Long sửa rồi đặt `reviewed` = true thì lần sau giữ giá trị đó. `offer_scores` ghi điểm và thành phần mỗi lần chạy; `offer_outcomes` ghi kết quả từ thử giỏ lại, quyết định của Long và offer biến mất khỏi nguồn. `pnpm harness report thresholds` ghi báo cáo theo khoảng điểm 0.05 vào `eval/reports/` (view `v_offer_outcomes_scored` cho NocoDB), chỉ đề xuất đổi ngưỡng khi đủ 200 kết quả và 4 tuần.
 - **C8 (code xong, chưa chạy trên Dokploy):** hàng `brand` của BullMQ, mỗi job một link, concurrency 4, 2 lần thử lại với backoff 5 phút. Một khóa Redis theo domain chặn một brand chạy ở hai job cùng lúc; job của worker bị tắt giữa chừng được đưa lại hàng đợi. Số brand thử giỏ cùng lúc giới hạn bằng `queue.verify_concurrency`, trong cùng worker (không tách hàng verify riêng). API Hono: `POST /jobs`, `GET /runs/:id`, `GET /runs/:id/files`, `GET /due`, đều cần `Authorization: Bearer API_TOKEN`. Bảng `brand_inputs` cho Long thêm link mới trong NocoDB; `GET /due` trả brand mới bật và brand cũ hơn `recheck_days`. Chạy: `pnpm harness api`, `pnpm harness worker`. `Dockerfile` và `docker-compose.yml` cho Dokploy, workflow mẫu `n8n/harness-daily.json` (chưa import thử vào n8n).
 - **Lần chạy thật đầu (26/12/2026, máy Long):** 30 brand, 71 offer, 12 brand đủ 3 offer; 18 brand lỗi about vì endpoint không ép schema, đã sửa: khi `LLM_STRUCTURED_OUTPUTS` không bật, gateway đưa JSON Schema vào prompt, tự đọc JSON và gọi lại một lần khi sai. `pnpm harness eval eval/runs/<thời điểm>` so kết quả với đáp án nháp và ghi `eval.md`.
-- **Chưa làm:** phần còn lại của C9 trở đi (eval, chạy thử 50 brand, MCP server); C2 chưa render trang JS qua trình duyệt; Crawl4AI Cloud; tự thử xóa lại giỏ sau 10 phút.
+- **C9 (code xong):** mỗi lần chạy ghi thêm `report.md` và `report.json`: brand xong và lỗi, offer trung bình, % brand đủ 3 offer, % code đã thử giỏ, chi phí, lỗi theo bước. `pnpm harness eval <thư mục run>` chấm với đáp án nháp. `pnpm harness compare-models` chạy bộ 30 brand cho từng model trong `config/models.compare.json` (file chỉ ghi tên biến môi trường, không ghi key) rồi ghi bảng so sánh.
+- **Chưa làm:** C10 (chạy thử 50 brand), C11 (MCP server) (eval, chạy thử 50 brand, MCP server); C2 chưa render trang JS qua trình duyệt; Crawl4AI Cloud; tự thử xóa lại giỏ sau 10 phút.
 
 ## Chạy
 
 ```bash
 pnpm install
-pnpm test          # 106 test (test hàng đợi cần redis-server hoặc TEST_REDIS_URL), gồm migration chạy trên PGlite
+pnpm test          # 108 test (test hàng đợi cần redis-server hoặc TEST_REDIS_URL), gồm migration chạy trên PGlite
 pnpm typecheck
 pnpm harness check-config
 docker compose -f docker-compose.dev.yml up -d && pnpm db:migrate

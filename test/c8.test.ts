@@ -63,7 +63,7 @@ describe.skipIf(!hasRedis)("queue, worker and API (real Redis)", () => {
     expect(s).toMatchObject({ total: 2, done: 2, failed: 0, cost_usd: 0.02 });
     expect(calls.sort()).toEqual(["https://a.com/?sca_ref=1", "https://b.com/"]);
     const files = await (await app.request(`/runs/${run_id}/files`, { headers: auth })).json() as { files: string[] };
-    expect(files.files).toHaveLength(3);
+    expect(files.files).toHaveLength(5);
     const csv = await app.request(`/runs/${run_id}/files/offers.csv`, { headers: auth });
     expect(csv.headers.get("content-type")).toMatch(/text\/csv/);
     expect((await app.request(`/runs/${run_id}/files/..%2F..%2Fetc%2Fpasswd`, { headers: auth })).status).toBe(404);

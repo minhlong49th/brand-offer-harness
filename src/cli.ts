@@ -93,6 +93,14 @@ async function main() {
       try { console.log((await dueLinks(pg.db)).join("\n")); } finally { await pg.close(); }
       return;
     }
+    case "compare-models": {
+      const { compareModels } = await import("./eval/compare-models.js");
+      process.env.HARNESS_NO_DB ??= "1";      // so sánh không ghi vào DB thật
+      const r = await compareModels("config/models.compare.json", arg ? arg.split(",") : undefined);
+      console.log(r.markdown);
+      log.info({ file: r.file }, "model comparison written");
+      return;
+    }
     case "eval": {
       if (!arg) throw new Error("usage: pnpm harness eval <eval/runs/<thời điểm>>");
       const { scoreRun } = await import("./eval/score-run.js");
@@ -102,7 +110,7 @@ async function main() {
       return;
     }
     default:
-      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> | report thresholds | api | worker | due | eval <run dir>");
+      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> | report thresholds | api | worker | due | eval <run dir> | compare-models [label,...]");
       process.exitCode = cmd ? 1 : 0;
   }
 }

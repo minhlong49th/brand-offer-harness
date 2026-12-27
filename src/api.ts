@@ -8,8 +8,9 @@ import type { Db } from "./db/store.js";
 import { createRun, dueLinks, runSummary, type BrandJob } from "./queue/runs.js";
 import { enqueueRun } from "./queue/worker.js";
 
-const FILES = ["offers.csv", "review.md", "results.json"] as const;
-const TYPES: Record<string, string> = { "offers.csv": "text/csv; charset=utf-8", "review.md": "text/markdown; charset=utf-8", "results.json": "application/json" };
+const FILES = ["offers.csv", "review.md", "results.json", "report.md", "report.json"] as const;
+const TYPES: Record<string, string> = { "offers.csv": "text/csv; charset=utf-8", "review.md": "text/markdown; charset=utf-8", "results.json": "application/json",
+  "report.md": "text/markdown; charset=utf-8", "report.json": "application/json" };
 
 const sameToken = (a: string, b: string) => {
   const x = Buffer.from(a), y = Buffer.from(b);

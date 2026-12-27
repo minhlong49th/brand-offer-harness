@@ -1,0 +1,8 @@
+{
+  "_note": "Danh sách model cho pnpm harness compare-models. Chỉ ghi TÊN biến môi trường chứa URL và key, không ghi key. Giá theo USD mỗi 1 triệu token.",
+  "models": [
+    { "label": "deepseek-v4.1-flash (Synthetic)", "base_url_env": "LLM_BASE_URL", "key_env": "LLM_API_KEY", "model_env": "LLM_MODEL_SMALL", "price_in": 0.15, "price_out": 0.6, "structured_outputs": false },
+    { "label": "qwen4-35b-a3b (Synthetic)", "base_url_env": "LLM_BASE_URL", "key_env": "LLM_API_KEY", "model": "", "price_in": 0.06, "price_out": 0.36, "structured_outputs": false },
+    { "label": "claude-haiku-5-5 (OpenAI-compatible endpoint)", "base_url_env": "COMPARE_ANTHROPIC_BASE_URL", "key_env": "COMPARE_ANTHROPIC_API_KEY", "model": "claude-haiku-5-5", "price_in": 0.1, "price_out": 0.5, "structured_outputs": false }
+  ]
+}

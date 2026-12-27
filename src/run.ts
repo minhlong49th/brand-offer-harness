@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { cfg } from "./config.js";
 import { toCsv, toRows } from "./export/csv.js";
 import { toReviewMd } from "./export/review.js";
+import { runReport } from "./export/run-report.js";
 import { log } from "./log.js";
 import { openPgStore } from "./db/client.js";
 import { lazyDriver } from "./browser/index.js";
@@ -22,7 +23,10 @@ export function writeOutputs(results: BrandResult[], outDir: string) {
   writeFileSync(`${outDir}/offers.csv`, toCsv(rows));
   writeFileSync(`${outDir}/review.md`, toReviewMd(results, errors));
   writeFileSync(`${outDir}/results.json`, JSON.stringify(results, null, 2));
-  return { rows, errors };
+  const report = runReport(results, cfg().min_offers);
+  writeFileSync(`${outDir}/report.md`, report.markdown);
+  writeFileSync(`${outDir}/report.json`, JSON.stringify(report.summary, null, 2));
+  return { rows, errors, report: report.summary };
 }
 
 async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
@@ -49,14 +53,14 @@ export async function runBatch(src: string, outDir = `eval/runs/${new Date().toI
     log.info({ link: l, published: r.published.length, review: r.review.length, cost: r.costUsd }, "brand done");
     return r;
   });
-  const { rows, errors } = writeOutputs(results, outDir);
+  const { rows, errors, report } = writeOutputs(results, outDir);
   const cost = results.reduce((a, r) => a + r.costUsd, 0);
   await store.finishRun(runId, "done", cost);
   await driver?.shutdown();
   await pg?.close();
   const summary = { brands: links.length, rows: rows.length, csv_errors: errors.length,
     brands_with_3_offers: results.filter(r => r.published.length >= cfg().min_offers).length,
-    avg_cost_usd_per_brand: links.length ? +(cost / links.length).toFixed(5) : 0, out: outDir };
+    avg_cost_usd_per_brand: links.length ? +(cost / links.length).toFixed(5) : 0, out: outDir, report };
   console.log(JSON.stringify(summary, null, 2));
   return summary;
 }
