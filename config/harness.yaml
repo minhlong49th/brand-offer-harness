@@ -20,7 +20,8 @@ recheck_days: 7                # chạy lại brand sau bao nhiêu ngày
 skip_if_unchanged: true        # bỏ gọi model nếu hash trang không đổi
 llm:
   max_input_chars: 12000
-  max_calls_per_brand: 6
+  max_calls_per_brand: 8
+  extract_passes: 2            # đọc trang lấy offer mấy lượt rồi gộp, vì model trả khác nhau giữa các lần
 topup:
   mode: bounded                # bounded | long_prompt | off
   max_tool_calls: 6

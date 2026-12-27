@@ -27,16 +27,29 @@ export interface Dropped { offer: z.infer<typeof RawOffer>; reason: string }
  * Trích offer từ các trang của brand. Sau khi model trả về, quote phải nằm nguyên văn trong text đã gửi
  * và code phải nằm trong quote; sai thì bỏ, để model không tự bịa code.
  */
-export async function extractOffers(pages: Page[], currency: string | null, gw: Gateway, ctx: LlmCtx, today = new Date().toISOString().slice(0, 10))
-  : Promise<{ candidates: Candidate[]; dropped: Dropped[]; skipped: boolean }> {
+export async function extractOffers(pages: Page[], currency: string | null, gw: Gateway, ctx: LlmCtx, today = new Date().toISOString().slice(0, 10),
+  passes = 1): Promise<{ candidates: Candidate[]; dropped: Dropped[]; skipped: boolean }> {
   const parts = pages.map(p => ({ p, s: snippets(p.text) })).filter(x => x.s);
   if (!parts.length) return { candidates: [], dropped: [], skipped: true };
   const input = parts.map(x => `=== PAGE ${x.p.url}\n${x.s}`).join("\n\n");
   const system = loadPrompt("extract-offers", { currency: currency ?? "unknown", today });
-  const res = await gw.callJson(ctx, "extract_offers", ExtractResult, system, input);
+  // Cùng trang, model vẫn trả khác nhau giữa các lần gọi (lần chạy 9a và 9b: 9/30 brand khác). Đọc nhiều lượt rồi gộp,
+  // bỏ trùng theo kind, code, loại, mức, đơn tối thiểu và sản phẩm. Lượt sau lỗi thì giữ kết quả các lượt trước.
+  const raw: z.infer<typeof RawOffer>[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < Math.max(1, passes); i++) {
+    let res: z.infer<typeof ExtractResult>;
+    try { res = await gw.callJson(ctx, i === 0 ? "extract_offers" : `extract_offers_${i + 1}`, ExtractResult, system, input); }
+    catch (e) { if (i === 0) throw e; break; }
+    for (const o of res.offers) {
+      const k = [o.kind, (o.code ?? "").toUpperCase(), o.discount_type, o.value ?? "", o.min_order ?? "", norm(o.product ?? "")].join("|");
+      if (seen.has(k)) continue;
+      seen.add(k); raw.push(o);
+    }
+  }
   const candidates: Candidate[] = [];
   const dropped: Dropped[] = [];
-  for (const o of res.offers) {
+  for (const o of raw) {
     const page = parts.find(x => norm(x.s).includes(norm(o.quote))) ?? parts.find(x => quoteOnPage(o.quote, x.s));
     if (!o.quote.trim() || !page) { dropped.push({ offer: o, reason: "quote_not_on_page" }); continue; }
     if (o.kind === "code" && (!o.code || !loose(o.quote).includes(loose(o.code)))) { dropped.push({ offer: o, reason: "code_not_in_quote" }); continue; }

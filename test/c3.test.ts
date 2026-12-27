@@ -51,10 +51,25 @@ describe("extractOffers", () => {
     expect(calls()).toBe(0);
   });
 
+  it("reads twice and merges, dropping offers both passes returned", async () => {
+    const o = (code: string | null, dt: string, value: number | null, quote: string) =>
+      ({ kind: code ? "code" : "deal", code, discount_type: dt, value, min_order: null, product: null, first_order_only: false, ends: null, quote });
+    const { model, calls } = scriptedModel([
+      { offers: [o("SNORES10", "percent", 10, "Use code SNORES10 for 10% off")] },
+      { offers: [o("SNORES10", "percent", 10, "Use code SNORES10 for 10% off"), o(null, "free_shipping", null, "Free shipping on orders over $50")] },
+    ]);
+    const rec: LlmCallRecord[] = [];
+    const gw = makeGateway({ model, sink: memorySink(rec) });
+    const r = await extractOffers([page("Use code SNORES10 for 10% off. Free shipping on orders over $50.")], "USD", gw, ctx(), "2026-12-26", 2);
+    expect(calls()).toBe(2);
+    expect(r.candidates.map(c => c.code ?? c.discount_type)).toEqual(["SNORES10", "free_shipping"]);
+    expect(rec.map(x => x.step)).toEqual(["extract_offers", "extract_offers_2"]);
+  });
+
   it("stops at max_calls_per_brand", async () => {
     const { model } = scriptedModel([{ offers: [] }]);
     const gw = makeGateway({ model, sink: async () => {} });
-    const c = { ...ctx(), llmCalls: 6 };
+    const c = { ...ctx(), llmCalls: 8 };
     await expect(extractOffers([page("20% off today")], "USD", gw, c)).rejects.toBeInstanceOf(BudgetError);
   });
 });

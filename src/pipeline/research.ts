@@ -71,7 +71,7 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
     reusedOffers = true;
   } else {
     try {
-      const ex = await extractOffers(pages, d.currency, gw, ctx);
+      const ex = await extractOffers(pages, d.currency, gw, ctx, undefined, cfg().llm.extract_passes);
       candidates = ex.candidates; dropped = ex.dropped;
     } catch (e) { review.push(`extract_failed: ${String(e)}`); }
     const pd = cfg().price_deals;
