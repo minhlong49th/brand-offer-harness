@@ -79,7 +79,9 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
       const got = await priceDeals(d.domain, deps.fetcher ?? httpGet, { maxCollections: pd.max_collections,
         collectionDeals: pd.collection_deals, productDeals: pd.product_deals, minPercent: pd.min_percent,
         navCollections: step.draft.nav_collections ?? [], minAmount: pd.min_amount,
-        sameCurrency: Boolean(d.currency && d.market && MARKET_CURRENCY[d.market] === d.currency.toUpperCase()) })
+        // products.json trả giá theo tiền mà store hiển thị cho người gọi (theo IP, ví dụ VND khi chạy từ Việt Nam), không phải
+        // tiền gốc của store. Lần chạy 7 ra "$4146000 Off" vì vậy. Nên chỉ ra deal số tiền khi tiền đang hiển thị trùng tiền market.
+        sameCurrency: Boolean(d.presentment_currency && d.market && MARKET_CURRENCY[d.market] === d.presentment_currency.toUpperCase()) })
         .catch(e => ({ candidates: [], review: [`price_deals_failed: ${String(e).slice(0, 120)}`] }));
       candidates.push(...got.candidates); review.push(...got.review);
     }
