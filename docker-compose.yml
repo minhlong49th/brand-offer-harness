@@ -7,7 +7,6 @@ services:
     build: .
     command: ["pnpm", "db:migrate"]
     env_file: .env
-    restart: "no"
     networks: [dokploy-network]
   api:
     build: .
