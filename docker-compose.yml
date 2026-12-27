@@ -7,11 +7,13 @@ services:
     build: .
     command: ["pnpm", "db:migrate"]
     env_file: .env
+    environment: { HARNESS_CONFIG: config/harness.vps.yaml }
     networks: [dokploy-network]
   api:
     build: .
     command: ["pnpm", "harness", "api"]
     env_file: .env
+    environment: { HARNESS_CONFIG: config/harness.vps.yaml }
     expose: ["3000"]
     volumes: [out:/app/out]
     depends_on: { migrate: { condition: service_completed_successfully } }
@@ -21,6 +23,7 @@ services:
     build: .
     command: ["pnpm", "harness", "worker"]
     env_file: .env
+    environment: { HARNESS_CONFIG: config/harness.vps.yaml }
     volumes: [out:/app/out]
     depends_on: { migrate: { condition: service_completed_successfully } }
     restart: unless-stopped
@@ -30,6 +33,7 @@ services:
     build: .
     command: ["pnpm", "harness", "mcp"]
     env_file: .env
+    environment: { HARNESS_CONFIG: config/harness.vps.yaml }
     expose: ["3001"]           # chỉ dùng trong mạng nội bộ hoặc sau Cloudflare Tunnel, không gắn domain công khai
     volumes: [out:/app/out]
     depends_on: { migrate: { condition: service_completed_successfully } }

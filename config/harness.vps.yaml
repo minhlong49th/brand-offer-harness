@@ -1,0 +1,7 @@
+# Ghi đè config/harness.yaml khi chạy trên VPS (Dokploy). docker-compose.yml đặt HARNESS_CONFIG trỏ tới file này.
+hints:
+  tenereteam: { enabled: false, min_interval_s: 10 }   # Dec 27: chặn cả máy Long lẫn VPS ngay ở robots.txt
+  hotdeals: { enabled: false, min_interval_s: 10 }     # Dec 27: chặn cả máy Long lẫn VPS ngay ở robots.txt
+verify:
+  enabled: true                # giai đoạn 2 từ Dec 28: thử giỏ qua HTTP (Shopify, WooCommerce)
+  playwright_fallback: false   # image chưa cài Playwright
