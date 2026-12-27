@@ -34,13 +34,34 @@ function discountOf(c: any, code: string): { valueType: CodeCheck["valueType"]; 
  * Thử mọi code của một brand trong một giỏ (luật C5 chốt 26/12/2026): đặt quốc gia theo market, kiểm lại tiền tệ,
  * đo giảm giá có sẵn trước khi áp, áp lần lượt rồi gỡ code, luôn xóa giỏ. Không mở checkout, không nhập thông tin cá nhân.
  */
-export async function verifyShopify(ctx: VerifyCtx, codes: CodeToCheck[]): Promise<VerifyOutcome> {
+/**
+ * Tên chuẩn của store: nhiều store chuyển a.com sang www.a.com. Cookie giỏ do a.com đặt không đi theo sang www,
+ * nên nếu thêm hàng ở a.com rồi đọc giỏ ở www thì giỏ trống và code bị báo là không áp được. Dò một lần rồi dùng host cuối.
+ */
+async function canonicalBase(ctx: VerifyCtx): Promise<string> {
+  try {
+    const r = await ctx.fetcher(`${ctx.base}/cart.js`, { jar: ctx.jar, accept: "application/json" });
+    await r.body?.cancel().catch(() => undefined);
+    if (r.status === 403 || r.status === 429) throw new BlockedError(`HTTP ${r.status}`);
+    if (r.url) {
+      const u = new URL(r.url);
+      const want = new URL(ctx.base);
+      const strip = (h: string) => h.replace(/^www\./, "");
+      if (u.host !== want.host && strip(u.host) === strip(want.host)) return `${u.protocol}//${u.host}`;
+    }
+  } catch (e) { if (e instanceof BlockedError) throw e; }
+  return ctx.base;
+}
+
+export async function verifyShopify(ctx0: VerifyCtx, codes: CodeToCheck[]): Promise<VerifyOutcome> {
   const c = cfg();
+  let ctx = ctx0;
   const checks: CodeCheck[] = [];
   const todo = codes.filter(x => x.code).slice(0, c.verify.max_codes_per_brand);
   let added = false;
   let outcome: VerifyOutcome;
   try {
+    ctx = { ...ctx0, base: await canonicalBase(ctx0) };
     if (c.verify.localize && ctx.market) {
       const form = new URLSearchParams({ form_type: "localization", _method: "PUT", country_code: MARKET_COUNTRY[ctx.market] ?? "US", return_to: "/" });
       const r = await ctx.fetcher(`${ctx.base}/localization`, { jar: ctx.jar, method: "POST", body: form.toString(), contentType: "application/x-www-form-urlencoded" });

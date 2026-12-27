@@ -60,6 +60,23 @@ describe("verifyShopify", () => {
     expect(out.checks.filter(c => c.reason === "blocked").length).toBeGreaterThan(0);
     expect(out.cartLeft).toBe(true);
   });
+
+  it("moves to the www host first when the store redirects there, so the cart cookie stays on one host", async () => {
+    const s = fakeShopify({ codes: { DEC15: { pct: 15 } } });
+    const hosts: string[] = [];
+    const f: Fetcher = async (url, opts) => {
+      const u = new URL(url);
+      hosts.push(u.host);
+      const res = await s.fetcher(url, opts);
+      const redirectedUrl = u.host === "a.com" ? `https://www.a.com${u.pathname}${u.search}` : url;
+      Object.defineProperty(res, "url", { value: redirectedUrl });
+      return res;
+    };
+    const out = await verifyShopify(ctx(f), [code("DEC15")]);
+    expect(out.checks[0]!.result).toBe("cart_ok");
+    expect(hosts[0]).toBe("a.com");
+    expect(hosts.slice(1).every(h => h === "www.a.com")).toBe(true);
+  });
 });
 
 describe("verifyWoo", () => {
