@@ -9,6 +9,9 @@ describe("fatalCode", () => {
     expect(fatalCode(new Error("Missing or invalid env: LLM_API_KEY"))).toBe(24);
     expect(fatalCode({ code: "ERR_MODULE_NOT_FOUND" })).toBe(26);
     expect(fatalCode(new Error("WRONGPASS invalid username-password pair"))).toBe(27);
+    expect(fatalCode({ code: "ETIMEDOUT" })).toBe(28);
+    expect(fatalCode({ code: "ECONNRESET" })).toBe(29);
+    expect(fatalCode(new Error("Connection is closed."))).toBe(30);
     expect(fatalCode(new Error("boom"))).toBe(25);
   });
 });
