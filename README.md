@@ -23,7 +23,7 @@ Harness research brand và offer từ affiliate link cho coupon-aggregator. Spec
 
 ```bash
 pnpm install
-pnpm test          # 136 test (test hàng đợi cần redis-server hoặc TEST_REDIS_URL), gồm migration chạy trên PGlite
+pnpm test          # 137 test (test hàng đợi cần redis-server hoặc TEST_REDIS_URL), gồm migration chạy trên PGlite
 pnpm typecheck
 pnpm harness check-config
 docker compose -f docker-compose.dev.yml up -d && pnpm db:migrate

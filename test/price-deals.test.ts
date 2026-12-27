@@ -70,3 +70,26 @@ describe("priceDeals", () => {
     expect(none.candidates).toEqual([]);
   });
 });
+
+describe("priceDeals skips non-retail collections and products", () => {
+  it("drops wholesale, warehouse and open-box items", async () => {
+    const data: Record<string, unknown> = {
+      "/collections.json?limit=250": { collections: [
+        { title: "Wholesale Order Form", handle: "wholesale-products", products_count: 40 },
+        { title: "Local China Warehouse", handle: "local-china-warehouse", products_count: 30 },
+        { title: "Bags", handle: "bags", products_count: 5 } ] },
+      "/collections/wholesale-products/products.json?limit=250": { products: [{ title: "A", handle: "a", variants: [v("5", "10")] }, { title: "B", handle: "b", variants: [v("5", "10")] }] },
+      "/collections/local-china-warehouse/products.json?limit=250": { products: [{ title: "A", handle: "a", variants: [v("5", "10")] }, { title: "B", handle: "b", variants: [v("5", "10")] }] },
+      "/collections/bags/products.json?limit=250": { products: [{ title: "Tote", handle: "tote", variants: [v("8", "10")] }, { title: "Duffel", handle: "duffel", variants: [v("7", "10")] }] },
+      "/products.json?limit=250": { products: [
+        { title: "OPEN BOX - Tile Set", handle: "open-box-tile-set", variants: [v("50", "100")] },
+        { title: "Tote", handle: "tote", variants: [v("8", "10")] } ] },
+    };
+    const fetcher: Fetcher = async url => {
+      const u = new URL(url); const path = u.pathname + u.search;
+      return path in data ? new Response(JSON.stringify(data[path])) : new Response("nf", { status: 404 });
+    };
+    const r = await priceDeals("shop.com", fetcher, { maxCollections: 8, collectionDeals: 2, productDeals: 2, minPercent: 10 });
+    expect(r.candidates.map(c => c.product)).toEqual(["Bags", "Tote"]);
+  });
+});

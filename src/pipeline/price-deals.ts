@@ -15,6 +15,8 @@ interface Product { title?: string; handle?: string; variants?: Variant[] }
 interface Collection { title?: string; handle?: string; products_count?: number }
 
 const SKIP = /^(all|frontpage|home|home-page|homepage|all-products|shop-all|new|new-arrivals|best-?sellers?|featured|gift-?cards?)$/i;
+/** Collection và sản phẩm không dành cho khách mua lẻ thường (thấy ở lần chạy 6: "Wholesale Order Form", "Local China Warehouse", "OPEN BOX"). */
+const NOT_RETAIL = /\b(wholesale|b2b|trade[- ]only|bulk[- ]order|warehouse|open[- ]box|refurbished|renewed|pre[- ]?owned|second[- ]hand|damaged|staff[- ]only|employee[- ]only|vip[- ]only|members?[- ]only|order[- ]form)\b/i;
 
 /** Mức giảm lớn nhất và nhỏ nhất (phần trăm, làm tròn xuống) trên các biến thể còn hàng của một sản phẩm. */
 export function productDiscount(p: Product): { max: number; min: number } | null {
@@ -59,7 +61,7 @@ export async function priceDeals(domain: string, fetcher: Fetcher, o: PriceDealO
 
   // Collection
   const cols = (await json<{ collections?: Collection[] }>(fetcher, `${base}/collections.json?limit=250`))?.collections ?? [];
-  const picked = cols.filter(c => c.handle && !SKIP.test(c.handle) && (c.products_count ?? 1) > 1)
+  const picked = cols.filter(c => c.handle && !SKIP.test(c.handle) && !NOT_RETAIL.test(`${c.handle} ${c.title ?? ""}`.replace(/-/g, " ")) && (c.products_count ?? 1) > 1)
     .sort((a, b) => (/sale|clearance|outlet|deal|offer/i.test(b.handle!) ? 1 : 0) - (/sale|clearance|outlet|deal|offer/i.test(a.handle!) ? 1 : 0)
       || (b.products_count ?? 0) - (a.products_count ?? 0))
     .slice(0, o.maxCollections);
@@ -84,7 +86,8 @@ export async function priceDeals(domain: string, fetcher: Fetcher, o: PriceDealO
   // Sản phẩm
   const prods = (await json<{ products?: Product[] }>(fetcher, `${base}/products.json?limit=250`))?.products ?? [];
   const top = prods.map(p => ({ p, d: productDiscount(p) }))
-    .filter((x): x is { p: Product; d: { max: number; min: number } } => x.d !== null && x.d.max >= o.minPercent && Boolean(x.p.handle && x.p.title))
+    .filter((x): x is { p: Product; d: { max: number; min: number } } => x.d !== null && x.d.max >= o.minPercent && Boolean(x.p.handle && x.p.title)
+      && !NOT_RETAIL.test(`${x.p.title} ${x.p.handle}`.replace(/-/g, " ")))
     .sort((a, b) => b.d.max - a.d.max).slice(0, o.productDeals);
   for (const { p, d } of top) {
     const name = clean(p.title!);
