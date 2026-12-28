@@ -59,6 +59,7 @@ queue:
 mcp:
   max_links_per_call: 50       # run_batch qua MCP
   max_links_per_day: 200       # tổng link qua MCP mỗi ngày (UTC), để agent lỗi không đẩy hàng nghìn job
+  max_verify_per_call: 200     # verify_offers: số offer tối đa mỗi lần gọi
 threshold_tracking:
   target_precision: 0.9
   min_outcomes_for_change: 200

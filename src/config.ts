@@ -63,7 +63,7 @@ export const HarnessConfig = z.object({
     max_links_per_job: z.number().int().min(1),
     out_dir: z.string().min(1),
   }),
-  mcp: z.object({ max_links_per_call: z.number().int().min(1).max(500), max_links_per_day: z.number().int().min(1) }),
+  mcp: z.object({ max_links_per_call: z.number().int().min(1).max(500), max_links_per_day: z.number().int().min(1), max_verify_per_call: z.number().int().min(1).max(2000).default(200) }),
   threshold_tracking: z.object({
     target_precision: z.number().min(0).max(1),
     min_outcomes_for_change: z.number().int().min(1),

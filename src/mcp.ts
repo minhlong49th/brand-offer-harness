@@ -12,6 +12,9 @@ import * as t from "./db/schema.js";
 import type { Db } from "./db/store.js";
 import { createRun, runSummary, type BrandJob } from "./queue/runs.js";
 import { enqueueRun } from "./queue/worker.js";
+import { toCsvRows } from "./verify-list/csv.js";
+import { readOffers } from "./verify-list/read.js";
+import type { ListStatus } from "./verify-list/verify.js";
 
 const text = (v: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(v, null, 2) }] });
 const fail = (msg: string) => ({ content: [{ type: "text" as const, text: msg }], isError: true });
@@ -24,11 +27,27 @@ async function linksToday(db: Db): Promise<number> {
   return r?.n ?? 0;
 }
 
+/** Lần verify chạy nền trong tiến trình MCP; kết quả cũng ghi ra file ở out_dir/verify-<id>. */
+interface VerifyJob {
+  id: string; status: "running" | "done" | "failed"; started_at: string; finished_at?: string; offers: number; stores: number;
+  done_stores: number; counts?: Partial<Record<ListStatus, number>>; dir?: string; error?: string;
+  results?: { row: number; domain: string | null; kind: string; code: string | null; target_url: string | null; status: string; detail: string }[];
+}
+const verifyJobs = new Map<string, VerifyJob>();
+let verifyRunning = 0;
+
+/** Bảng các offer thành CSV cho bộ đọc của verify; khoá của object là tên cột. */
+function recordsToCsv(rows: Record<string, unknown>[]): string {
+  const header = [...new Set(rows.flatMap(r => Object.keys(r)))];
+  return toCsvRows(header, rows.map(r => header.map(h => (r[h] === null || r[h] === undefined ? "" : String(r[h])))));
+}
+
 /**
  * MCP server mỏng (C11): đưa link vào cùng hàng đợi và đọc trạng thái từ cùng DB. Không có tool nào đổi cấu hình,
  * sửa exclusive_codes, duyệt offer hay import vào coupon-aggregator.
  */
-export function makeMcpServer(d: { db: Db; queue: Queue<BrandJob>; publicUrl?: string }) {
+type VerifyFn = typeof import("./verify-list/index.js").verifyText;
+export function makeMcpServer(d: { db: Db; queue: Queue<BrandJob>; publicUrl?: string; verify?: VerifyFn; verifyFetcher?: import("./pipeline/probe.js").Fetcher }) {
   const server = new McpServer({ name: "brand-offer-harness", version: "1.0.0" });
   const enqueue = async (links: string[]) => {
     const c = cfg().mcp;
@@ -72,6 +91,46 @@ export function makeMcpServer(d: { db: Db; queue: Queue<BrandJob>; publicUrl?: s
       const files = ["offers.csv", "review.md", "report.md"].filter(f => existsSync(`${dir}/${f}`));
       if (!files.length) return fail("no files yet: the run may still be running");
       return text(files.map(f => d.publicUrl ? `${d.publicUrl.replace(/\/$/, "")}/runs/${run_id}/files/${f}` : resolve(dir, f)));
+    });
+  server.registerTool("verify_offers", {
+    description: `Check a list of existing offers: codes are tried in the store cart (Shopify, WooCommerce), deals are reloaded on their page. `
+      + `Pass either csv (importer 18-column CSV or a NocoDB/Sheet export) or offers (objects with keys such as domain, kind, code, target_url, `
+      + `value, title, ends, market). At most ${cfg().mcp.max_verify_per_call} offers per call. Runs in the background: returns verify_id, `
+      + `then call get_verify. Nothing is changed in the stores or in coupon-aggregator.`,
+    inputSchema: { csv: z.string().max(2_000_000).optional(), offers: z.array(z.record(z.string(), z.unknown())).optional() } },
+    async ({ csv, offers }) => {
+      const csvText = csv ?? (offers?.length ? recordsToCsv(offers) : "");
+      if (!csvText.trim()) return fail("Pass csv or offers.");
+      const read = readOffers(csvText);
+      const max = cfg().mcp.max_verify_per_call;
+      if (!read.offers.length) return fail(`No offers found. Problems: ${read.problems.map(p => `row ${p.row}: ${p.issue}`).join("; ") || "none"}`);
+      if (read.offers.length > max) return fail(`At most ${max} offers per call; got ${read.offers.length}. Split the list.`);
+      if (verifyRunning >= 2) return fail("Two verify jobs are already running; try again when one finishes (get_verify).");
+      const id = `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      const stores = new Set(read.offers.map(o => o.domain).filter(Boolean)).size;
+      const job: VerifyJob = { id, status: "running", started_at: new Date().toISOString(), offers: read.offers.length, stores, done_stores: 0 };
+      verifyJobs.set(id, job);
+      verifyRunning++;
+      const dir = `${cfg().queue.out_dir}/verify-${id}`;
+      const { verifyText } = await import("./verify-list/index.js");
+      void (d.verify ?? verifyText)(csvText, { outDir: dir, label: `MCP ${id}`, fetcher: d.verifyFetcher,
+        log: (line: string) => { const m = line.match(/store (\d+)\/\d+/); if (m) job.done_stores = Number(m[1]) - 1; } })
+        .then(r => {
+          const byRow = new Map(r.read.offers.map(o => [o.row, o] as const));
+          Object.assign(job, { status: "done", finished_at: new Date().toISOString(), done_stores: stores, counts: r.counts, dir: resolve(r.outDir),
+            results: r.results.map(x => { const o = byRow.get(x.row); return { row: x.row, domain: o?.domain ?? null, kind: o?.kind ?? "", code: o?.code ?? null,
+              target_url: o?.target_url ?? null, status: x.status, detail: x.detail }; }) });
+        })
+        .catch(e => Object.assign(job, { status: "failed", finished_at: new Date().toISOString(), error: String(e).slice(0, 300) }))
+        .finally(() => { verifyRunning--; });
+      return text({ verify_id: id, offers: read.offers.length, stores, columns: read.mapped,
+        problems: read.problems.slice(0, 20).map(p => `row ${p.row}: ${p.issue}`) });
+    });
+  server.registerTool("get_verify", { description: "Status and results of a verify_offers job: counts by status and one line per offer (status, detail).",
+    inputSchema: { verify_id: z.string().regex(/^[\w-]+$/) }, annotations: { readOnlyHint: true } }, async ({ verify_id }) => {
+      const j = verifyJobs.get(verify_id);
+      if (!j) return fail("verify job not found (jobs are kept in memory until the MCP server restarts)");
+      return text(j);
     });
   return server;
 }
