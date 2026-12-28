@@ -4,7 +4,7 @@ import { resetSearchState, search, searchConfigured, searchOrder } from "../src/
 const saved = { ...process.env };
 beforeEach(() => {
   resetSearchState();
-  delete process.env.SEARCH_PROVIDER; delete process.env.SEARCH_API_KEY; delete process.env.SERPER_API_KEY;
+  delete process.env.SEARCH_PROVIDER; delete process.env.SEARCH_API_KEY; delete process.env.SERPER_API_KEY; delete process.env.SEARCHAPI_API_KEY;
 });
 afterEach(() => { process.env = { ...saved }; resetSearchState(); });
 
@@ -53,5 +53,23 @@ describe("search fallback", () => {
     await expect(search("q", { fetcher })).rejects.toThrow(/402/);
     expect(searchConfigured()).toBe(false);
     await expect(search("q", { fetcher })).rejects.toThrow(/all search providers failed/);
+  });
+});
+
+describe("searchapi.io provider", () => {
+  it("reads organic_results and is tried when its key is set", async () => {
+    resetSearchState();
+    process.env.SEARCH_PROVIDER = "serper"; process.env.SERPER_API_KEY = "bad"; process.env.SEARCHAPI_API_KEY = "k";
+    const seen: { url: string; auth?: string }[] = [];
+    const fetcher = (async (url: string, o: any) => {
+      seen.push({ url, auth: o?.headers?.Authorization });
+      if (url.includes("serper")) return res(403, {});
+      return res(200, { organic_results: [{ title: "A", link: "https://example.com/a", snippet: "a" }] });
+    }) as any;
+    expect(searchOrder()).toEqual(["serper", "searchapi"]);
+    const hits = await search("q", { fetcher });
+    expect(hits[0]).toEqual({ title: "A", url: "https://example.com/a", snippet: "a" });
+    expect(seen[1]!.url).toMatch(/^https:\/\/www\.searchapi\.io\/api\/v1\/search\?engine=google&q=q/);
+    expect(seen[1]!.auth).toBe("Bearer k");
   });
 });

@@ -5,14 +5,14 @@ import type { Fetcher } from "../pipeline/probe.js";
 export interface SearchHit { title: string; url: string; snippet: string }
 
 /**
- * Tìm web qua các dịch vụ trong SEARCH_PROVIDER: brave và serper (kết quả Google).
+ * Tìm web qua các dịch vụ trong SEARCH_PROVIDER: brave, serper (serper.dev, kết quả Google) và searchapi (searchapi.io, kết quả Google).
  * SEARCH_PROVIDER có thể là một tên ("serper") hoặc danh sách theo thứ tự ("serper,brave").
  * Dịch vụ nào có key mà không có trong danh sách thì được thử sau cùng, nên chỉ cần đặt key là có dự phòng.
  * Khi một dịch vụ trả 401/402/403 (sai key, hết hạn mức) thì nó bị bỏ đến hết lần chạy;
  * 429, lỗi 5xx hay lỗi mạng thì chuyển sang dịch vụ kế tiếp cho lượt tìm đó.
  * Kết quả trỏ tới domain theo dõi affiliate, link có tham số affiliate hay coupon site đang tắt bị bỏ trước khi tới agent.
  */
-const KNOWN = ["brave", "serper"] as const;
+const KNOWN = ["brave", "serper", "searchapi"] as const;
 
 function clean(v: string): string {
   return v.split("#")[0]!.trim().replace(/^["']|["']$/g, "").trim().toLowerCase();
@@ -24,7 +24,8 @@ export function searchProvider(raw = process.env.SEARCH_PROVIDER): string {
 }
 
 function hasKey(p: string): boolean {
-  return p === "brave" ? Boolean(process.env.SEARCH_API_KEY) : p === "serper" ? Boolean(process.env.SERPER_API_KEY) : false;
+  return p === "brave" ? Boolean(process.env.SEARCH_API_KEY) : p === "serper" ? Boolean(process.env.SERPER_API_KEY)
+    : p === "searchapi" ? Boolean(process.env.SEARCHAPI_API_KEY) : false;
 }
 
 /** Thứ tự thử: các tên trong SEARCH_PROVIDER, rồi các dịch vụ khác có key. includeAll bỏ qua kiểm tra key. */
@@ -63,7 +64,16 @@ async function one(provider: string, q: string, count: number, f: Fetcher): Prom
     const j: any = await res.json();
     return (j.organic ?? []).map((r: any) => ({ title: String(r.title ?? ""), url: String(r.link ?? ""), snippet: String(r.snippet ?? "") }));
   }
-  throw new ProviderError(provider, null, `SEARCH_PROVIDER=${provider} is not wired yet; use brave or serper`);
+  if (provider === "searchapi") {
+    const key = process.env.SEARCHAPI_API_KEY;
+    if (!key) throw new ProviderError(provider, null, "Missing env SEARCHAPI_API_KEY for searchapi");
+    const res = await f(`https://www.searchapi.io/api/v1/search?engine=google&q=${encodeURIComponent(q)}`,
+      { accept: "application/json", headers: { Authorization: `Bearer ${key}` } });
+    if (!res.ok) throw new ProviderError(provider, res.status, `searchapi search HTTP ${res.status}`);
+    const j: any = await res.json();
+    return (j.organic_results ?? []).map((r: any) => ({ title: String(r.title ?? ""), url: String(r.link ?? ""), snippet: String(r.snippet ?? "") }));
+  }
+  throw new ProviderError(provider, null, `SEARCH_PROVIDER=${provider} is not wired yet; use brave, serper or searchapi`);
 }
 
 export async function search(q: string, opts: { count?: number; fetcher?: Fetcher; provider?: string } = {}): Promise<SearchHit[]> {
