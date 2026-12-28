@@ -40,12 +40,17 @@ describe("csv target_url", () => {
   const offer = (o: Partial<Offer>): Offer => ({ kind: "deal", code: null, discount_type: "percent", value: 20, min_order: null,
     product: null, title: "20% Off Sitewide", ends: null, exclusive: false, target_url: "https://tophatters.co/collections/sale",
     first_order_only: false, ...o } as Offer);
-  it("adds tracking to deals and the home page to codes", () => {
-    const { rows } = toRows([{ brand: { brand: "Tophatter", market: "US", brand_type: "dtc", categories: ["Home & Garden"],
-      domain: "tophatters.co", affiliate_link: "https://tophatters.co?sca_ref=1.abc", logo: null, about: null, home: "https://www.tophatters.co/" },
-      offers: [offer({}), offer({ kind: "code", code: "SAVE10", title: "10% Off Your Order", target_url: null })] }]);
-    expect(rows[0]!.target_url).toBe("https://tophatters.co/collections/sale?sca_ref=1.abc");
-    expect(rows[1]!.target_url).toBe("https://www.tophatters.co/?sca_ref=1.abc");
+  const brand = (affiliate_link: string) => ({ brand: "Tophatter", market: "US", brand_type: "dtc", categories: ["Home & Garden"],
+    domain: "tophatters.co", affiliate_link, logo: null, about: null });
+  it("adds tracking to deal pages, leaves home pages and code rows empty", () => {
+    const { rows } = toRows([{ brand: brand("https://tophatters.co?sca_ref=1.abc"),
+      offers: [offer({}), offer({ title: "Free Shipping", discount_type: "free_shipping", value: null, target_url: "https://www.tophatters.co/" }),
+        offer({ kind: "code", code: "SAVE10", title: "10% Off Your Order", target_url: null })] }]);
+    expect(rows.map(r => r.target_url)).toEqual(["https://tophatters.co/collections/sale?sca_ref=1.abc", "", ""]);
+  });
+  it("leaves target_url empty when the affiliate link has no tracking code to copy", () => {
+    const { rows } = toRows([{ brand: brand("https://tophatter.sjv.io/c/1/2/3"), offers: [offer({})] }]);
+    expect(rows[0]!.target_url).toBe("");
   });
 });
 

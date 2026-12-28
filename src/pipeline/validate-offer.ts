@@ -30,7 +30,6 @@ export function validateRow(r: Row): string[] {
   if (r.kind !== "code" && r.kind !== "deal") e.push(`kind ${r.kind}`);
   if (r.kind === "code" && !r.code) e.push("code empty");
   if (r.kind === "deal" && r.code) e.push("deal has code");
-  if (r.kind === "deal" && !r.target_url) e.push("deal without target_url");
   if (!LABELS.includes(r.discount_type)) e.push(`discount_type ${r.discount_type}`);
   if (NO_VALUE.includes(r.discount_type) && r.value) e.push("value must be empty");
   if (!NO_VALUE.includes(r.discount_type) && !r.value) e.push("value missing");

@@ -14,27 +14,37 @@ export interface BrandOut {
   home?: string;
 }
 
+/** Trang chủ của brand: đường dẫn trống hoặc "/" (bỏ qua tham số utm và tham số theo dõi). */
+export function isHomeUrl(url: string): boolean {
+  try { const u = new URL(url); return u.pathname === "/" || u.pathname === ""; } catch { return false; }
+}
+
+/** target_url xuất ra file: rỗng khi là trang chủ hoặc không có tham số theo dõi, còn lại gắn tham số theo dõi. */
+export function targetUrl(url: string | null, track: [string, string][]): string {
+  if (!url || !track.length || isHomeUrl(url)) return "";
+  return withTracking(url, track);
+}
+
 const cell = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 
 /**
  * Dòng CSV theo importer của coupon-aggregator (18 cột). logo chỉ ở dòng đầu của brand, about chỉ ở dòng đầu của
- * brand + market; brand đã có trong DB thì để trống cả hai. target_url mang tham số theo dõi của affiliate link khi
- * link nằm trên domain của brand; dòng code lấy trang chủ làm target_url.
+ * brand + market; brand đã có trong DB thì để trống cả hai. Luật target_url của Long (28/12/2026): chỉ điền khi có
+ * tham số theo dõi lấy từ affiliate link và trang không phải trang chủ; dòng code để trống.
  */
 export function toRows(items: { brand: BrandOut; offers: Offer[] }[]): { rows: Row[]; errors: { row: number; issues: string[] }[] } {
   const rows: Row[] = [];
   const seenBrand = new Set<string>(), seenStore = new Set<string>();
   for (const { brand: b, offers } of items) {
     const track = trackingParams(b.affiliate_link, b.domain);
-    const home = b.home ?? `https://${b.domain}/`;
     for (const o of offers) {
-      const target = o.kind === "deal" ? o.target_url ?? "" : home;
+      const target = o.kind === "deal" ? targetUrl(o.target_url, track) : "";
       const firstBrand = !seenBrand.has(b.domain); seenBrand.add(b.domain);
       const storeKey = `${b.domain}|${b.market}`; const firstStore = !seenStore.has(storeKey); seenStore.add(storeKey);
       rows.push({
         brand: b.brand, market: b.market, brand_type: b.brand_type, categories: b.categories.join("|"), domain: b.domain,
         affiliate_link: b.affiliate_link, logo: firstBrand && !b.existing ? b.logo ?? "" : "", about: firstStore && !b.existing ? b.about ?? "" : "",
-        kind: o.kind, code: o.kind === "code" ? o.code ?? "" : "", target_url: target ? withTracking(target, track) : "",
+        kind: o.kind, code: o.kind === "code" ? o.code ?? "" : "", target_url: target,
         discount_type: LABEL[o.discount_type], value: o.value === null ? "" : String(o.value),
         min_order: o.min_order === null ? "" : String(o.min_order), product: o.product ?? "", title: o.title, ends: o.ends ?? "",
         exclusive: o.kind === "code" ? (o.exclusive ? "yes" : "no") : "",
