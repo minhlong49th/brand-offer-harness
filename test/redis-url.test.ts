@@ -21,3 +21,15 @@ describe("parseRedisUrl", () => {
     try { parseRedisUrl("redis://u:secret@bad host:1"); } catch (e) { expect(String(e)).not.toContain("secret"); }
   });
 });
+
+import { outRoot } from "../src/run.js";
+describe("outRoot", () => {
+  it("defaults to eval and follows HARNESS_OUT_DIR", () => {
+    const old = process.env.HARNESS_OUT_DIR;
+    delete process.env.HARNESS_OUT_DIR;
+    expect(outRoot()).toBe("eval");
+    process.env.HARNESS_OUT_DIR = "/app/out/";
+    expect(outRoot()).toBe("/app/out");
+    if (old === undefined) delete process.env.HARNESS_OUT_DIR; else process.env.HARNESS_OUT_DIR = old;
+  });
+});

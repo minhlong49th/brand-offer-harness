@@ -14,7 +14,7 @@ export interface VerifyOpts { outDir?: string; fetcher?: Fetcher; log?: (s: stri
 /** Như runVerify nhưng nhận nội dung CSV, cho MCP. */
 export async function verifyText(csv: string, opts: VerifyOpts = {}) {
   const log = opts.log ?? ((s: string) => console.log(s));
-  const outDir = opts.outDir ?? `eval/verify/${new Date().toISOString().replace(/[:.]/g, "-")}`;
+  const outDir = opts.outDir ?? `${(process.env.HARNESS_OUT_DIR || "eval").replace(/\/+$/, "")}/verify/${new Date().toISOString().replace(/[:.]/g, "-")}`;
   const read = readOffers(csv);
   log(`[verify] ${read.offers.length} offers, columns: ${Object.entries(read.mapped).map(([f, h]) => `${f}=${h}`).join(", ") || "none recognised"}`);
   for (const p of read.problems) log(`[verify] row ${p.row}: ${p.issue}`);

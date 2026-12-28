@@ -13,7 +13,7 @@ services:
     build: .
     command: ["pnpm", "harness", "api"]
     env_file: .env
-    environment: { HARNESS_CONFIG: config/harness.vps.yaml }
+    environment: { HARNESS_CONFIG: config/harness.vps.yaml, HARNESS_OUT_DIR: /app/out }   # kết quả nằm trên volume out, deploy lại không mất
     expose: ["3000"]
     volumes: [out:/app/out]
     depends_on: { migrate: { condition: service_completed_successfully } }
@@ -23,7 +23,7 @@ services:
     build: .
     command: ["pnpm", "harness", "worker"]
     env_file: .env
-    environment: { HARNESS_CONFIG: config/harness.vps.yaml }
+    environment: { HARNESS_CONFIG: config/harness.vps.yaml, HARNESS_OUT_DIR: /app/out }   # kết quả nằm trên volume out, deploy lại không mất
     volumes: [out:/app/out]
     depends_on: { migrate: { condition: service_completed_successfully } }
     restart: unless-stopped
@@ -33,7 +33,7 @@ services:
     build: .
     command: ["pnpm", "harness", "mcp"]
     env_file: .env
-    environment: { HARNESS_CONFIG: config/harness.vps.yaml }
+    environment: { HARNESS_CONFIG: config/harness.vps.yaml, HARNESS_OUT_DIR: /app/out }   # kết quả nằm trên volume out, deploy lại không mất
     expose: ["3001"]           # chỉ dùng trong mạng nội bộ hoặc sau Cloudflare Tunnel, không gắn domain công khai
     volumes: [out:/app/out]
     depends_on: { migrate: { condition: service_completed_successfully } }

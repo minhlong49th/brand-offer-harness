@@ -41,7 +41,12 @@ async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Prom
 }
 
 /** Một lệnh cho cả lô: chạy từng brand, ghi offers.csv, review.md, results.json và in chi phí model trung bình. */
-export async function runBatch(src: string, outDir = `eval/runs/${new Date().toISOString().replace(/[:.]/g, "-")}`) {
+/** Thư mục gốc cho kết quả. Trên VPS đặt HARNESS_OUT_DIR=/app/out (volume) để deploy lại không làm mất kết quả. */
+export function outRoot(): string {
+  return (process.env.HARNESS_OUT_DIR || "eval").replace(/\/+$/, "");
+}
+
+export async function runBatch(src: string, outDir = `${outRoot()}/runs/${new Date().toISOString().replace(/[:.]/g, "-")}`) {
   const links = readLinks(src);
   const runId = `run-${Date.now()}`;
   const driver = cfg().verify.enabled && cfg().verify.playwright_fallback ? lazyDriver() : undefined;
