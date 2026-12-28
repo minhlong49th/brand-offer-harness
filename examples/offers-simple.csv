@@ -1,0 +1,5 @@
+Store,Type,Coupon,Link,Discount,Expiry,Title
+example-socks.com,code,SAVE10,,10%,31/01/2027,10% Off Your First Order
+example-socks.com,deal,,https://example-socks.com/collections/sale,40%,,Up to 40% Off Sale Socks
+example-tea.co.uk,code,TEA5,,5,,£5 Off Loose Leaf Tea
+example-tea.co.uk,deal,,https://www.example-tea.co.uk/pages/delivery,,,Free Delivery Over £30

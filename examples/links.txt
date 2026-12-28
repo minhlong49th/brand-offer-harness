@@ -1,0 +1,8 @@
+# Danh sách cho lệnh: pnpm harness run examples/links.txt
+# Mỗi dòng một link. Dòng bắt đầu bằng # và dòng trống bị bỏ qua.
+# Link thẳng tới site brand, có hoặc không có tham số affiliate:
+https://example-socks.com/?sca_ref=12345.abcde
+https://www.example-tea.co.uk/?ref=longaff
+# Link Awin, ShareASale, CJ có ghi trang đích (ued=, urllink=, url=) cũng được:
+https://www.awin1.com/cread.php?awinmid=1001&awinaffid=2002&ued=https%3A%2F%2Fwww.example-shoes.com%2F
+# Link rút gọn của Impact (sjv.io, pxf.io, ...) KHÔNG dùng được: thay bằng địa chỉ site brand.

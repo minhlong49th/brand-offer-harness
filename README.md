@@ -23,7 +23,7 @@ Harness research brand và offer từ affiliate link cho coupon-aggregator. Spec
 
 ```bash
 pnpm install
-pnpm test          # 166 test (test hàng đợi cần redis-server hoặc TEST_REDIS_URL), gồm migration chạy trên PGlite
+pnpm test          # 169 test (test hàng đợi cần redis-server hoặc TEST_REDIS_URL), gồm migration chạy trên PGlite
 pnpm typecheck
 pnpm harness check-config
 docker compose -f docker-compose.dev.yml up -d && pnpm db:migrate
@@ -46,6 +46,10 @@ verify:
 ```
 
 Biến môi trường xem `.env.example`. Key chỉ để trong `.env` trên máy, không commit.
+
+## File mẫu
+
+Xem `examples/README.md`: file mẫu cho `run` và `verify`, cách điền từng cột.
 
 ## Kiểm danh sách offer có sẵn
 
