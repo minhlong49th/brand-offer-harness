@@ -41,11 +41,37 @@ export function parseJsonReply(text: string): unknown {
   return v;
 }
 
+/** Lỗi 429 của dịch vụ model, kể cả khi AI SDK bọc nó trong RetryError sau các lần thử của chính nó. */
+export function isRateLimit(e: unknown): boolean {
+  const seen = new Set<unknown>();
+  let cur: unknown = e;
+  while (cur && typeof cur === "object" && !seen.has(cur)) {
+    seen.add(cur);
+    const o = cur as { statusCode?: unknown; message?: unknown; lastError?: unknown; cause?: unknown };
+    if (o.statusCode === 429) return true;
+    if (typeof o.message === "string" && /too many requests|rate.?limit|\b429\b/i.test(o.message)) return true;
+    cur = o.lastError ?? o.cause;
+  }
+  return false;
+}
+
+/** Chạy fn; gặp 429 thì chờ theo từng mức trong waits (giây) rồi thử lại, hết mức thì ném lỗi cuối. */
+export async function withRateLimitRetry<T>(fn: () => Promise<T>, waits: number[], sleep: (ms: number) => Promise<void>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try { return await fn(); } catch (e) {
+      if (!isRateLimit(e) || i >= waits.length) throw e;
+      await sleep((waits[i] ?? 0) * 1000);
+    }
+  }
+}
+
 /**
  * Một chỗ duy nhất gọi model: ép đầu ra theo Zod, đếm token và chi phí, chặn khi vượt max_calls_per_brand.
  * model và sink được truyền vào để test chạy không cần mạng.
  */
-export function makeGateway(opts: { model?: LanguageModel; modelName?: string; sink: CallSink }): Gateway {
+export function makeGateway(opts: { model?: LanguageModel; modelName?: string; sink: CallSink; sleep?: (ms: number) => Promise<void> }): Gateway {
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>(r => setTimeout(r, ms)));
+  const retry = <T>(fn: () => Promise<T>) => withRateLimitRetry(fn, cfg().llm.rate_limit_waits_s, sleep);
   const resolve = (kind: "small" | "agent" = "small"): { model: LanguageModel; name: string } => {
     if (opts.model) return { model: opts.model, name: opts.modelName ?? "injected" };
     const e = env();
@@ -62,7 +88,7 @@ export function makeGateway(opts: { model?: LanguageModel; modelName?: string; s
       ctx.llmCalls++;
       const prompt = input.slice(0, c.llm.max_input_chars);
       if (process.env.LLM_STRUCTURED_OUTPUTS === "true") {
-        const { object, usage } = await generateObject({ model, schema, system, prompt, temperature: 0, seed: 7, maxRetries: 2 });
+        const { object, usage } = await retry(() => generateObject({ model, schema, system, prompt, temperature: 0, seed: 7, maxRetries: 2 }));
         await opts.sink({ runId: ctx.runId, domain: ctx.domain, step, model: name, inputTokens: usage.inputTokens ?? 0,
           outputTokens: usage.outputTokens ?? 0, costUsd: price(usage.inputTokens ?? 0, usage.outputTokens ?? 0), ms: Date.now() - started });
         return schema.parse(object);
@@ -75,7 +101,7 @@ export function makeGateway(opts: { model?: LanguageModel; modelName?: string; s
       let messages: { role: "user" | "assistant"; content: string }[] = [{ role: "user", content: prompt }];
       try {
         for (let attempt = 0; attempt < 2; attempt++) {
-          const r = await generateText({ model, system: sys, messages, temperature: 0, seed: 7, maxRetries: 2 });
+          const r = await retry(() => generateText({ model, system: sys, messages, temperature: 0, seed: 7, maxRetries: 2 }));
           inTok += r.usage.inputTokens ?? 0; outTok += r.usage.outputTokens ?? 0;
           try {
             const parsed = schema.safeParse(parseJsonReply(r.text));
@@ -96,7 +122,7 @@ export function makeGateway(opts: { model?: LanguageModel; modelName?: string; s
       const { model, name } = resolve("agent");
       const started = Date.now();
       ctx.llmCalls++;
-      const r = await generateText({ model, system: a.system, prompt: a.prompt, tools: a.tools, stopWhen: stepCountIs(a.maxSteps), temperature: 0, seed: 7, maxRetries: 2 });
+      const r = await retry(() => generateText({ model, system: a.system, prompt: a.prompt, tools: a.tools, stopWhen: stepCountIs(a.maxSteps), temperature: 0, seed: 7, maxRetries: 2 }));
       const inputTokens = r.totalUsage.inputTokens ?? 0;
       const outputTokens = r.totalUsage.outputTokens ?? 0;
       await opts.sink({ runId: ctx.runId, domain: ctx.domain, step, model: name, inputTokens, outputTokens,

@@ -22,6 +22,7 @@ llm:
   max_input_chars: 12000
   max_calls_per_brand: 8
   extract_passes: 1            # đọc trang lấy offer mấy lượt rồi gộp; lần 10 cho thấy 2 lượt tốn gấp đôi token mà trung bình không tăng
+  rate_limit_waits_s: [15, 45, 90]   # dịch vụ model trả 429 Too Many Requests: chờ rồi thử lại, mỗi số là một lần chờ
 topup:
   mode: bounded                # bounded | long_prompt | off
   max_tool_calls: 6
