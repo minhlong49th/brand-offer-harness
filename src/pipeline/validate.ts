@@ -8,7 +8,9 @@ export function checkAbout(about: string, brand: string): string[] {
   if (sentences.length < 2 || sentences.length > 3) issues.push(`${sentences.length} sentences, need 2-3`);
   const first = (sentences[0] ?? "").trim();
   if (first.length > 155) issues.push(`first sentence ${first.length} chars, need <= 155`);
-  if (!first.toLowerCase().includes(brand.toLowerCase().split(/\s+/)[0] ?? "")) issues.push("first sentence lacks brand name");
+  const letters = (x: string) => x.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "");
+  const word = letters(brand.split(/\s+/)[0] ?? "");
+  if (word && !letters(first).includes(word)) issues.push("first sentence lacks brand name");
   if (/\b(code|coupon|% off|discount|sale)\b/i.test(about)) issues.push("mentions offers");
   return issues;
 }
