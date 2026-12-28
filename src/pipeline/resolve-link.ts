@@ -10,6 +10,8 @@ const CJ_HOSTS = /(^|\.)(anrdoezrs\.net|jdoqocy\.com|tkqlhce\.com|dpbolvw\.net|k
 const withScheme = (raw: string) => (/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
 
 export function registrable(hostname: string): string {
+  // Store Shopify chưa có domain riêng: giữ cả xyz.myshopify.com, vì myshopify.com không phải store nào.
+  if (/\.myshopify\.com$/i.test(hostname)) return hostname.toLowerCase().replace(/^www\./, "");
   return getDomain(hostname, { allowPrivateDomains: false }) ?? hostname.replace(/^www\./, "");
 }
 
@@ -34,6 +36,7 @@ export function resolveLink(link: string): Resolved {
     const dest = p.get("urllink");
     return dest ? fromUrl(dest) : { needs_domain: true, network: "shareasale", reason: "shareasale link without urllink" };
   }
+  if (/(^|\.)snwbl\.io$/.test(host)) return { needs_domain: true, network: "socialsnowball", reason: "social snowball short link hides the destination" };
   if (IMPACT_HOSTS.test(host)) return { needs_domain: true, network: "impact", reason: "impact short link hides the destination" };
   if (CJ_HOSTS.test(host)) {
     const url = p.get("url");

@@ -21,3 +21,11 @@ describe("resolveLink", () => {
     expect(resolveLink("https://brand.sjv.io/c/123/456/789")).toMatchObject({ needs_domain: true, network: "impact" });
   });
 });
+
+describe("resolveLink edge hosts", () => {
+  it("keeps the store subdomain for myshopify.com and flags Social Snowball short links", async () => {
+    const { resolveLink } = await import("../src/pipeline/resolve-link.js");
+    expect(resolveLink("https://cool-socks.myshopify.com/?ref=abc")).toMatchObject({ domain: "cool-socks.myshopify.com" });
+    expect(resolveLink("https://snwbl.io/brand-123")).toMatchObject({ needs_domain: true, network: "socialsnowball" });
+  });
+});
