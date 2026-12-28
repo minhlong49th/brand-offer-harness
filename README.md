@@ -23,7 +23,7 @@ Harness research brand và offer từ affiliate link cho coupon-aggregator. Spec
 
 ```bash
 pnpm install
-pnpm test          # 160 test (test hàng đợi cần redis-server hoặc TEST_REDIS_URL), gồm migration chạy trên PGlite
+pnpm test          # 166 test (test hàng đợi cần redis-server hoặc TEST_REDIS_URL), gồm migration chạy trên PGlite
 pnpm typecheck
 pnpm harness check-config
 docker compose -f docker-compose.dev.yml up -d && pnpm db:migrate
@@ -46,6 +46,18 @@ verify:
 ```
 
 Biến môi trường xem `.env.example`. Key chỉ để trong `.env` trên máy, không commit.
+
+## Kiểm danh sách offer có sẵn
+
+```
+pnpm harness verify offers.csv
+```
+
+Nhận CSV 18 cột của importer coupon-aggregator hoặc file xuất từ NocoDB, Google Sheet (dấu phẩy, chấm phẩy hoặc tab). Cột được nhận theo tên: domain (hoặc store, website), code (coupon, promo code), kind (type), target_url (link, url), value (discount), title, ends (expiry, dd/mm/yyyy được), market. Thiếu cột domain thì lấy từ target_url hoặc affiliate_link.
+
+- Code: thử trong giỏ Shopify và WooCommerce như khi research; Magento, BigCommerce ghi `untested`.
+- Deal: tải lại target_url, tìm mức giảm trên trang; collection Shopify thì so với compare_at_price trong products.json. Cách nhau 4 giây mỗi trang của cùng store; store trả 403, 429 hay trang kiểm tra bot thì dừng store đó.
+- Kết quả: `eval/verify/<thời điểm>/verified.csv` giữ nguyên các cột gốc và thêm `verify_status` (valid, invalid, expired, not_found, not_on_page, untested, blocked, error), `verify_detail`, `verified_at`; kèm `summary.md`.
 
 ## Bài thử chặn trên VPS (chặng 2)
 

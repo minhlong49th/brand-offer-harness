@@ -47,6 +47,12 @@ async function main() {
       await runBatch(arg);
       return;
     }
+    case "verify": {
+      if (!arg) throw new Error("usage: pnpm harness verify <offers.csv>");
+      const { runVerify } = await import("./verify-list/index.js");
+      await runVerify(arg);
+      return;
+    }
     case "report": {
       if (arg !== "thresholds") throw new Error("usage: pnpm harness report thresholds");
       if (!process.env.DATABASE_URL) throw new Error("report thresholds needs DATABASE_URL");
@@ -140,7 +146,7 @@ async function main() {
       return;
     }
     default:
-      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> | report thresholds | api | worker | due | probe-blocks [dir] | eval <run dir> | compare-models [label,...] | mcp [--stdio]");
+      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> | verify <offers.csv> | report thresholds | api | worker | due | probe-blocks [dir] | eval <run dir> | compare-models [label,...] | mcp [--stdio]");
       process.exitCode = cmd ? 1 : 0;
   }
 }
