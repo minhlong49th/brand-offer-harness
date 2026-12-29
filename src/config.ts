@@ -20,7 +20,7 @@ export const HarnessConfig = z.object({
   publish_threshold: z.number().min(0).max(1),
   scoring: z.object({
     source: z.object({ exclusive: z.number().min(0).max(1), brand_site: z.number().min(0).max(1), tenereteam: z.number().min(0).max(1),
-      hotdeals: z.number().min(0).max(1), goodshop: z.number().min(0).max(1).default(0.35), slickdeals: z.number().min(0).max(1).default(0.30), topup: z.number().min(0).max(1) }),
+      hotdeals: z.number().min(0).max(1), goodshop: z.number().min(0).max(1).default(0.35), slickdeals: z.number().min(0).max(1).default(0.30), simplycodes: z.number().min(0).max(1).default(0.40), topup: z.number().min(0).max(1) }),
     cart_ok_api: z.number().min(0).max(1),
     cart_ok_browser_agent: z.number().min(0).max(1),
     second_source: z.number().min(0).max(1),

@@ -6,6 +6,7 @@ import type { Candidate } from "../../schema.js";
 import type { Fetcher } from "../probe.js";
 import { goodshopUrl, parseGoodshop } from "./goodshop.js";
 import { parseSlickdeals, slickdealsUrl } from "./slickdeals.js";
+import { fetchSimplycodes, parseSimplycodes } from "./simplycodes.js";
 import { LayoutError, parseHintPage, type SiteRules } from "./parse.js";
 
 export const HINT_SITES: SiteRules[] = [
@@ -59,6 +60,21 @@ export async function collectHints(brand: string, domain: string, fetcher: Fetch
         } else await res.body?.cancel().catch(() => undefined);
       }
     } catch (e) { out.review.push(`goodshop: ${String(e).slice(0, 120)}`); }
+  }
+  // SimplyCodes: API đối tác, slug là domain của store.
+  const sc = c.hints.simplycodes;
+  if (sc?.enabled) {
+    try {
+      await spaced("api.simplycodes.com", sc.min_interval_s ?? 5, sleep);
+      const r = await fetchSimplycodes(domain.replace(/^www\./, ""), fetcher, { sleep, gapMs: (sc.min_interval_s ?? 5) * 1000 });
+      if (r.status === 403 || r.status === 429 || r.status === 401) out.review.push(`simplycodes: HTTP ${r.status}, skipped`);
+      else if (r.status && r.status !== 404) out.review.push(`simplycodes: HTTP ${r.status}`);
+      const dropped: string[] = [];
+      const found = r.bodies.flatMap(b => parseSimplycodes(b.body, b.url, {}, dropped));
+      out.candidates.push(...found);
+      if (found.length) out.review.push(`simplycodes: ${found.filter(x => x.kind === "code").length} codes and ${found.filter(x => x.kind === "deal").length} deals from the API, unverified`);
+      if (dropped.length) out.review.push(`simplycodes: dropped ${dropped.length}: ${dropped.slice(0, 6).join(", ")}`);
+    } catch (e) { out.review.push(`simplycodes: ${String(e).slice(0, 120)}`); }
   }
   // Slickdeals: RSS tìm theo tên brand, không cần web search.
   const sd = c.hints.slickdeals;

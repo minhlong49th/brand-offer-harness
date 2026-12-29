@@ -6,5 +6,6 @@
     "go.skimresources.com", "partnerize.com", "prf.hn", "avantlink.com", "flexoffers.com", "lnk.to"
   ],
   "affiliate_query_params": ["sca_ref", "ref", "aff", "affiliate", "irclickid", "clickid", "ranMID", "ranEAID", "ranSiteID"],
-  "disabled_coupon_sites": ["simplycodes.com", "worthepenny.com"]
+  "disabled_coupon_sites": ["simplycodes.com", "worthepenny.com"],
+  "partner_api_hosts": ["api.simplycodes.com"]
 }

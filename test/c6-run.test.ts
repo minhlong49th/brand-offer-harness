@@ -53,6 +53,6 @@ describe("runBrand with C6", () => {
     expect(all.filter(o => o.source === "tenereteam").map(o => o.code).filter(Boolean)).toEqual(["SNORE15", "TEN60"]);
     expect(all.filter(o => o.source === "topup").map(o => o.code)).toEqual(["BLOG25"]);
     expect(r.review).toContain("topup dropped MADEUP50: quote_not_on_page");
-    expect(urls.some(u => /simplycodes|worthepenny|sca_ref/.test(u))).toBe(false);
+    expect(urls.some(u => /\/\/(www\.)?simplycodes\.com|worthepenny|sca_ref/.test(u))).toBe(false);
   }, 30000);
 });

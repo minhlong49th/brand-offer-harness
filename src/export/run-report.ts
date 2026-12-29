@@ -4,7 +4,7 @@ import type { BrandResult } from "../pipeline/run-brand.js";
 export function stepOf(line: string): string | null {
   const rules: [RegExp, string][] = [
     [/^error:/, "brand_failed"], [/^about_failed/, "about"], [/^title_needed/, "title"], [/^(hints_failed|hint sites skipped)/, "hints"],
-    [/^(tenereteam|hotdeals|goodshop|slickdeals): HTTP 4\d\d/, "hint_site_blocked"], [/^(tenereteam|hotdeals|goodshop|slickdeals): .*layout/, "hint_parser"],
+    [/^(tenereteam|hotdeals|goodshop|slickdeals|simplycodes): HTTP 4\d\d/, "hint_site_blocked"], [/^(tenereteam|hotdeals|goodshop|slickdeals): .*layout/, "hint_parser"],
     [/^topup_failed/, "topup"], [/^topup dropped/, "topup_dropped"], [/^verify_failed/, "verify"], [/^cart test stopped/, "cart_blocked"],
     [/^cart currency/, "cart_market_mismatch"], [/^cart_not_cleared/, "cart_not_cleared"], [/^save_|^save_offers_failed/, "save"],
     [/^market missing/, "market"], [/^needs_domain|domain/i, "domain"],

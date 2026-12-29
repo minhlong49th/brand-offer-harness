@@ -44,7 +44,7 @@ describe("collectHints with Goodshop", () => {
     const r2 = await collectHints("Tiny", "tiny-shop.com", fetcher, { search: noSearch, sleep: async () => {} });
     expect(r2.candidates).toEqual([]);
     expect(r2.review.some(x => x.startsWith("goodshop"))).toBe(false);
-    expect(asked.every(u => !u.includes("simplycodes") && !u.includes("worthepenny"))).toBe(true);
+    expect(asked.every(u => !/\/\/(www\.)?simplycodes\.com/.test(u) && !u.includes("worthepenny"))).toBe(true);
   });
 });
 

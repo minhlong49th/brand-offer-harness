@@ -10,7 +10,7 @@ max_offers: 8                  # tối đa offer xuất cho một brand
 max_codes: 5                   # trong đó tối đa 5 offer kind=code
 publish_threshold: 0.6
 scoring:                       # trọng số bảng điểm C7; đổi ở đây, không cần sửa code. Mỗi lần đổi được ghi vào threshold_history
-  source: { exclusive: 1.0, brand_site: 0.70, tenereteam: 0.35, hotdeals: 0.35, goodshop: 0.35, slickdeals: 0.30, topup: 0.30 }
+  source: { exclusive: 1.0, brand_site: 0.70, tenereteam: 0.35, hotdeals: 0.35, goodshop: 0.35, slickdeals: 0.30, simplycodes: 0.40, topup: 0.30 }
   cart_ok_api: 0.40            # thử giỏ bằng HTTP hoặc Playwright có giảm giá
   cart_ok_browser_agent: 0.30  # thử giỏ bằng agent trình duyệt trên máy Long
   second_source: 0.15
@@ -36,7 +36,7 @@ hints:
   hotdeals: { enabled: true, min_interval_s: 10 }
   goodshop: { enabled: true, min_interval_s: 10 }   # chỉ đọc code trong JSON-LD, URL /coupons/<domain>
   slickdeals: { enabled: true, min_interval_s: 10 } # RSS tìm deal, lọc bài theo tên brand, mã qua thử giỏ mới được đăng
-  simplycodes: { enabled: false }
+  simplycodes: { enabled: true, min_interval_s: 5 } # API đối tác (Long được admin cho phép 29/12/2026), mã vẫn qua thử giỏ
   worthepenny: { enabled: false }
 verify:
   enabled: false               # bật ở giai đoạn 2

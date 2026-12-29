@@ -99,7 +99,7 @@ describe("collectHints", () => {
     expect(r.candidates.map(x => x.code).filter(Boolean)).toEqual(["SNORE15", "TEN60"]);
     expect(r.review.join(" ")).toMatch(/hotdeals: robots.txt disallows/);
     expect(urls).not.toContain("https://www.hotdeals.com/coupons/snorestop");
-    expect(urls.some(u => /simplycodes|worthepenny/.test(u))).toBe(false);
+    expect(urls.some(u => /\/\/(www\.)?simplycodes\.com|worthepenny/.test(u))).toBe(false);
   });
 });
 

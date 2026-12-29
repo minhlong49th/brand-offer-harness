@@ -5,6 +5,7 @@ const lists = JSON.parse(readFileSync(new URL("../../config/blocklists.json", im
   affiliate_tracking_domains: string[];
   affiliate_query_params: string[];
   disabled_coupon_sites: string[];
+  partner_api_hosts?: string[];
 };
 
 export class NotAllowedError extends Error {
@@ -31,7 +32,9 @@ export function assertAllowed(u: URL): void {
   const host = u.hostname.toLowerCase();
   if (host === "localhost" || isPrivateIp(host)) throw new NotAllowedError(u.href, "private address");
   if (lists.affiliate_tracking_domains.some(d => hostMatches(host, d))) throw new NotAllowedError(u.href, "affiliate tracking domain");
-  if (lists.disabled_coupon_sites.some(d => hostMatches(host, d))) throw new NotAllowedError(u.href, "disabled coupon site");
+  // API mà Long được cho phép dùng như đối tác (SimplyCodes, 29/12/2026); trang web của site đó vẫn bị chặn.
+  const partner = (lists.partner_api_hosts ?? []).includes(host);
+  if (!partner && lists.disabled_coupon_sites.some(d => hostMatches(host, d))) throw new NotAllowedError(u.href, "disabled coupon site");
   for (const p of lists.affiliate_query_params) {
     if (u.searchParams.has(p)) throw new NotAllowedError(u.href, `affiliate parameter ${p}`);
   }
