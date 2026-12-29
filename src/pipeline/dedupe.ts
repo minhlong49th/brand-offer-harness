@@ -1,6 +1,6 @@
 import type { Candidate } from "../schema.js";
 
-export const RANK: Candidate["source"][] = ["exclusive", "brand_site", "tenereteam", "hotdeals", "goodshop", "topup"];
+export const RANK: Candidate["source"][] = ["exclusive", "brand_site", "tenereteam", "hotdeals", "goodshop", "slickdeals", "topup"];
 const key = (c: Candidate) => [c.kind, (c.code ?? "").toUpperCase(), c.discount_type, c.value ?? "", c.min_order ?? ""].join("|");
 
 /** Trùng kind, code (viết hoa), discount_type, value, min_order là một; giữ nguồn mạnh hơn. Trả kèm số nguồn thấy offer. */

@@ -42,7 +42,7 @@ export const Candidate = z.object({
   first_order_only: z.boolean(),
   ends: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
   target_url: z.string().url().nullable(), // deal bắt buộc có; với code thì importer bỏ qua
-  source: z.enum(["brand_site", "exclusive", "tenereteam", "hotdeals", "goodshop", "topup"]),
+  source: z.enum(["brand_site", "exclusive", "tenereteam", "hotdeals", "goodshop", "slickdeals", "topup"]),
   evidence: Evidence,
   status: VerifyStatus,
 });

@@ -1,5 +1,5 @@
 import type { Offer } from "../schema.js";
-import { COLUMNS, type Row, validateRow } from "../pipeline/validate-offer.js";
+import { EXPORT_COLUMNS, type Row, validateRow } from "../pipeline/validate-offer.js";
 import { trackingParams, withTracking } from "./tracking.js";
 
 const LABEL: Record<Offer["discount_type"], string> = {
@@ -25,6 +25,12 @@ export function targetUrl(url: string | null, track: [string, string][]): string
   return withTracking(url, track);
 }
 
+/** Đã xác minh: code áp được trong giỏ thử, hoặc deal thấy trên chính site brand (trang hoặc giá sản phẩm). */
+export function isVerified(o: Pick<Offer, "kind" | "status" | "source">): boolean {
+  if (o.kind === "code") return o.status === "cart_ok";
+  return o.source === "brand_site" && o.status === "brand_display";
+}
+
 const cell = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 
 /**
@@ -48,6 +54,7 @@ export function toRows(items: { brand: BrandOut; offers: Offer[] }[]): { rows: R
         discount_type: LABEL[o.discount_type], value: o.value === null ? "" : String(o.value),
         min_order: o.min_order === null ? "" : String(o.min_order), product: o.product ?? "", title: o.title, ends: o.ends ?? "",
         exclusive: o.kind === "code" ? (o.exclusive ? "yes" : "no") : "",
+        Verified: isVerified(o) ? "Y" : "",
       });
     }
   }
@@ -56,5 +63,5 @@ export function toRows(items: { brand: BrandOut; offers: Offer[] }[]): { rows: R
 }
 
 export function toCsv(rows: Row[]): string {
-  return [COLUMNS.join(","), ...rows.map(r => COLUMNS.map(c => cell(r[c])).join(","))].join("\n") + "\n";
+  return [EXPORT_COLUMNS.join(","), ...rows.map(r => EXPORT_COLUMNS.map(c => cell(r[c] ?? "")).join(","))].join("\n") + "\n";
 }

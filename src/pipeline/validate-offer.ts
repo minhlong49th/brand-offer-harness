@@ -8,10 +8,15 @@ export interface Row {
   brand: string; market: string; brand_type: string; categories: string; domain: string; affiliate_link: string;
   logo: string; about: string; kind: string; code: string; target_url: string; discount_type: string; value: string;
   min_order: string; product: string; title: string; ends: string; exclusive: string;
+  /** "Y" khi harness đã xác minh: code qua thử giỏ, deal thấy trên chính site brand. Importer bỏ qua cột này. */
+  Verified?: string;
 }
 
 export const COLUMNS: (keyof Row)[] = ["brand", "market", "brand_type", "categories", "domain", "affiliate_link", "logo", "about",
   "kind", "code", "target_url", "discount_type", "value", "min_order", "product", "title", "ends", "exclusive"];
+
+/** Cột của offers.csv: 18 cột của importer và cột Verified (importer báo trong ignoredColumns rồi bỏ qua). */
+export const EXPORT_COLUMNS: (keyof Row)[] = [...COLUMNS, "Verified"];
 
 const LABELS = ["% off", "amount off", "up to % off", "free shipping", "free trial", "other"];
 const NO_VALUE = ["free shipping", "free trial", "other"];
@@ -38,6 +43,7 @@ export function validateRow(r: Row): string[] {
   if (r.ends && !/^\d{4}-\d{2}-\d{2}$/.test(r.ends)) e.push("ends format");
   if (r.exclusive && r.exclusive !== "yes" && r.exclusive !== "no") e.push("exclusive yes/no");
   if (r.exclusive === "yes" && r.kind !== "code") e.push("only a code can be exclusive");
+  if (r.Verified && r.Verified !== "Y") e.push("Verified must be Y or empty");
   if (!r.title || r.title.length > 60) e.push("title length");
   if (r.code && r.title.toUpperCase().includes(r.code.toUpperCase())) e.push("title contains code");
   if (r.target_url) {

@@ -5,6 +5,7 @@ import { search, searchConfigured, type SearchHit } from "../../net/search.js";
 import type { Candidate } from "../../schema.js";
 import type { Fetcher } from "../probe.js";
 import { goodshopUrl, parseGoodshop } from "./goodshop.js";
+import { parseSlickdeals, slickdealsUrl } from "./slickdeals.js";
 import { LayoutError, parseHintPage, type SiteRules } from "./parse.js";
 
 export const HINT_SITES: SiteRules[] = [
@@ -58,6 +59,26 @@ export async function collectHints(brand: string, domain: string, fetcher: Fetch
         } else await res.body?.cancel().catch(() => undefined);
       }
     } catch (e) { out.review.push(`goodshop: ${String(e).slice(0, 120)}`); }
+  }
+  // Slickdeals: RSS tìm theo tên brand, không cần web search.
+  const sd = c.hints.slickdeals;
+  if (sd?.enabled) {
+    try {
+      const url = slickdealsUrl(brand);
+      if (!(await robotsAllows(url, fetcher))) out.review.push("slickdeals: robots.txt disallows the search feed");
+      else {
+        await spaced("slickdeals.net", sd.min_interval_s ?? 10, sleep);
+        const res = await fetcher(url, { accept: "application/rss+xml, application/xml, text/xml" });
+        if (res.status === 403 || res.status === 429) out.review.push(`slickdeals: HTTP ${res.status}, skipped`);
+        else if (res.ok) {
+          const dropped: string[] = [];
+          const found = parseSlickdeals(await res.text(), { brand, domain }, {}, dropped);
+          out.candidates.push(...found);
+          if (found.length) out.review.push(`slickdeals: ${found.filter(x => x.kind === "code").length} codes and ${found.filter(x => x.kind === "deal").length} deals from the RSS feed, unverified`);
+          if (dropped.length) out.review.push(`slickdeals: dropped ${dropped.length} posts: ${dropped.slice(0, 5).join("; ")}`);
+        } else await res.body?.cancel().catch(() => undefined);
+      }
+    } catch (e) { out.review.push(`slickdeals: ${String(e).slice(0, 120)}`); }
   }
   if (!deps.search && !searchConfigured()) { out.review.push("hint sites skipped: search not configured"); return out; }
   for (const rules of HINT_SITES) {

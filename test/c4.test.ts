@@ -61,7 +61,7 @@ const B: BrandOut = { brand: "SnoreStop", market: "US", brand_type: "dtc", categ
   affiliate_link: "https://snorestop.com/?sca_ref=1", logo: "https://cdn.shopify.com/logo.png", about: "About text." };
 
 describe("csv", () => {
-  it("writes 18 columns, logo and about only on the first row, labels and yes/no", () => {
+  it("writes 18 importer columns plus Verified, logo and about only on the first row, labels and yes/no", () => {
     const { rows, errors } = toRows([{ brand: B, offers: [offer({ exclusive: true }),
       offer({ kind: "deal", code: null, discount_type: "free_shipping", value: null, min_order: 50, target_url: "https://snorestop.com/", title: "Free Shipping on Orders $50+" })] }]);
     expect(errors).toEqual([]);
@@ -72,7 +72,7 @@ describe("csv", () => {
     expect(rows[0]!.exclusive).toBe("yes");
     expect(rows[1]!.exclusive).toBe("");
     const csv = toCsv(rows);
-    expect(csv.split("\n")[0]!.split(",")).toHaveLength(18);
+    expect(csv.split("\n")[0]!.split(",")).toHaveLength(19);
   });
   it("flags rows the importer would reject", () => {
     const { errors } = toRows([{ brand: { ...B, categories: ["Fashion"] }, offers: [offer({ title: "Use SAVE10 now" })] }]);
