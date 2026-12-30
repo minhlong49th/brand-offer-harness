@@ -111,7 +111,10 @@ async function main() {
       const { brandQueue, redisConnection } = await import("./queue/worker.js");
       if (!process.env.DATABASE_URL) throw new Error("mcp needs DATABASE_URL");
       const pg = openPgStore(process.env.DATABASE_URL);
-      const deps = { db: pg.db, queue: brandQueue(redisConnection()), ...(process.env.HARNESS_PUBLIC_URL ? { publicUrl: process.env.HARNESS_PUBLIC_URL } : {}) };
+      // DATABASE_URL_RO: user Postgres chỉ có SELECT (docs/readonly-user.sql). Có thì MCP mở thêm sql_query.
+      const ro = process.env.DATABASE_URL_RO ? (await import("./analytics/sql-query.js")).makeRoQuery(process.env.DATABASE_URL_RO) : null;
+      const deps = { db: pg.db, queue: brandQueue(redisConnection()), ...(process.env.HARNESS_PUBLIC_URL ? { publicUrl: process.env.HARNESS_PUBLIC_URL } : {}),
+        ...(ro ? { roQuery: ro.query } : {}) };
       if (arg === "--stdio") {
         const { StdioServerTransport } = await import("@modelcontextprotocol/sdk/server/stdio.js");
         await makeMcpServer(deps).connect(new StdioServerTransport());

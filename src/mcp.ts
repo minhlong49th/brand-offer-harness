@@ -12,6 +12,8 @@ import * as t from "./db/schema.js";
 import type { Db } from "./db/store.js";
 import { createRun, runSummary, type BrandJob } from "./queue/runs.js";
 import { enqueueRun } from "./queue/worker.js";
+import { REPORT_HELP, REPORTS, runReport } from "./analytics/reports.js";
+import type { RoQuery } from "./analytics/sql-query.js";
 import { toCsvRows } from "./verify-list/csv.js";
 import { readOffers } from "./verify-list/read.js";
 import type { ListStatus } from "./verify-list/verify.js";
@@ -47,7 +49,7 @@ function recordsToCsv(rows: Record<string, unknown>[]): string {
  * sửa exclusive_codes, duyệt offer hay import vào coupon-aggregator.
  */
 type VerifyFn = typeof import("./verify-list/index.js").verifyText;
-export function makeMcpServer(d: { db: Db; queue: Queue<BrandJob>; publicUrl?: string; verify?: VerifyFn; verifyFetcher?: import("./pipeline/probe.js").Fetcher }) {
+export function makeMcpServer(d: { db: Db; queue: Queue<BrandJob>; publicUrl?: string; verify?: VerifyFn; verifyFetcher?: import("./pipeline/probe.js").Fetcher; roQuery?: RoQuery }) {
   const server = new McpServer({ name: "brand-offer-harness", version: "1.0.0" });
   const enqueue = async (links: string[]) => {
     const c = cfg().mcp;
@@ -92,6 +94,29 @@ export function makeMcpServer(d: { db: Db; queue: Queue<BrandJob>; publicUrl?: s
       if (!files.length) return fail("no files yet: the run may still be running");
       return text(files.map(f => d.publicUrl ? `${d.publicUrl.replace(/\/$/, "")}/runs/${run_id}/files/${f}` : resolve(dir, f)));
     });
+  server.registerTool("analytics", {
+    description: "Read-only reports across runs stored in Postgres (runs started with HARNESS_NO_DB=1 are not included). Reports: "
+      + REPORTS.map(r => `${r} (${REPORT_HELP[r]})`).join("; ") + ". days limits the time window (default 30), limit the number of rows (default 20).",
+    inputSchema: { report: z.enum(REPORTS), days: z.number().int().min(1).max(365).optional(), limit: z.number().int().min(1).max(100).optional() },
+    annotations: { readOnlyHint: true } }, async ({ report, days, limit }) => {
+      try { return text(await runReport(d.db, report, { ...(days ? { days } : {}), ...(limit ? { limit } : {}) })); }
+      catch (e) { return fail(`report failed: ${String(e).slice(0, 300)}`); }
+    });
+  server.registerTool("describe_tables", { description: "Tables and columns of the harness database, for writing sql_query.",
+    inputSchema: {}, annotations: { readOnlyHint: true } }, async () => {
+      const res = await d.db.execute(sql`SELECT table_name, string_agg(column_name || ' ' || data_type, ', ' ORDER BY ordinal_position) AS columns
+        FROM information_schema.columns WHERE table_schema = 'public' GROUP BY table_name ORDER BY table_name`);
+      return text((res as { rows?: unknown[] }).rows ?? res);
+    });
+  if (d.roQuery) {
+    const ro = d.roQuery;
+    server.registerTool("sql_query", {
+      description: "Run one read-only SELECT (or WITH) on the harness database as a SELECT-only user, at most 200 rows and 15 seconds. "
+        + "Use describe_tables first. Prefer analytics for common questions.",
+      inputSchema: { query: z.string().min(6).max(8000) }, annotations: { readOnlyHint: true } }, async ({ query }) => {
+        try { return text(await ro(query)); } catch (e) { return fail(`query failed: ${String(e).slice(0, 300)}`); }
+      });
+  }
   server.registerTool("verify_offers", {
     description: `Check a list of existing offers: codes are tried in the store cart (Shopify, WooCommerce), deals are reloaded on their page. `
       + `Pass either csv (importer 18-column CSV or a NocoDB/Sheet export) or offers (objects with keys such as domain, kind, code, target_url, `
@@ -138,13 +163,14 @@ export function makeMcpServer(d: { db: Db; queue: Queue<BrandJob>; publicUrl?: s
 const sameToken = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 
 /** MCP qua HTTP (Streamable HTTP, không giữ phiên) sau header Authorization: Bearer MCP_TOKEN. */
-export function makeMcpHttp(d: { db: Db; queue: Queue<BrandJob>; token: string; publicUrl?: string }) {
+export function makeMcpHttp(d: { db: Db; queue: Queue<BrandJob>; token: string; publicUrl?: string; roQuery?: RoQuery }) {
   if (!d.token || d.token.length < 16) throw new Error("MCP_TOKEN must be set (16+ characters)");
   const app = new Hono();
   app.all("/mcp", async c => {
     const h = c.req.header("authorization") ?? "";
     if (!h.startsWith("Bearer ") || !sameToken(h.slice(7), d.token)) return c.json({ error: "unauthorized" }, 401);
-    const server = makeMcpServer(d);
+    const { token: _token, ...deps } = d;
+    const server = makeMcpServer(deps);
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     await server.connect(transport);
     return transport.handleRequest(c.req.raw);
