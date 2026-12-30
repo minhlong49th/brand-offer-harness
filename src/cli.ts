@@ -106,6 +106,18 @@ async function main() {
       try { console.log((await dueLinks(pg.db)).join("\n")); } finally { await pg.close(); }
       return;
     }
+    case "analytics": {
+      // Báo cáo chỉ đọc giống MCP tool analytics, để chạy trong terminal worker: pnpm -s harness analytics sources [days]
+      const { REPORTS, runReport } = await import("./analytics/reports.js");
+      if (!arg || !(REPORTS as readonly string[]).includes(arg)) throw new Error(`usage: pnpm harness analytics <${REPORTS.join("|")}> [days]`);
+      if (!process.env.DATABASE_URL) throw new Error("analytics needs DATABASE_URL");
+      const pg = openPgStore(process.env.DATABASE_URL);
+      try {
+        const days = Number(process.argv[4]);
+        console.log(JSON.stringify(await runReport(pg.db, arg as (typeof REPORTS)[number], Number.isFinite(days) && days > 0 ? { days } : {}), null, 2));
+      } finally { await pg.close(); }
+      return;
+    }
     case "mcp": {
       const { makeMcpServer, makeMcpHttp } = await import("./mcp.js");
       const { brandQueue, redisConnection } = await import("./queue/worker.js");
@@ -149,7 +161,7 @@ async function main() {
       return;
     }
     default:
-      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> | verify <offers.csv> | report thresholds | api | worker | due | probe-blocks [dir] | eval <run dir> | compare-models [label,...] | mcp [--stdio]");
+      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> | verify <offers.csv> | report thresholds | analytics <report> [days] | api | worker | due | probe-blocks [dir] | eval <run dir> | compare-models [label,...] | mcp [--stdio]");
       process.exitCode = cmd ? 1 : 0;
   }
 }

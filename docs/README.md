@@ -40,6 +40,7 @@ Hai tài liệu đầu là bản chép từ claude.ai ngày 30/12/2026. Phần d
 ### Lệnh và MCP
 
 - `pnpm harness verify <offers.csv>` (28/12) kiểm danh sách offer có sẵn: thử mã trong giỏ, mở lại trang của deal. MCP có `verify_offers` và `get_verify`.
+- `pnpm -s harness analytics <sources|runs|llm_cost|short_brands|review_reasons|outcomes|thresholds> [days]` in cùng báo cáo đó trong terminal worker.
 - MCP thêm (30/12) `analytics` (báo cáo cố định qua nhiều lần chạy), `describe_tables`, và `sql_query` khi có `DATABASE_URL_RO`.
 
 ### Chạy trên VPS
