@@ -12,6 +12,17 @@ const code = (c: string, p: Partial<Candidate> = {}) => ({ code: c, min_order: n
 const ctx = (fetcher: Fetcher, market = "US") => ({ domain: "a.com", base: "https://a.com", market, jar: new CookieJar(), fetcher });
 
 describe("verifyShopify", () => {
+  it("tries up to the cap it is given, and only 5 codes without one", async () => {
+    const s = fakeShopify({ codes: { C7: { pct: 10 } } });
+    const many = Array.from({ length: 9 }, (_, i) => code(`C${i}`));
+    const capped = await verifyShopify(ctx(s.fetcher), many, 8);
+    expect(capped.checks.length).toBe(8);
+    expect(capped.checks.find(c => c.code === "C7")?.result).toBe("cart_ok");
+    const s2 = fakeShopify({ codes: {} });
+    const plain = await verifyShopify(ctx(s2.fetcher), many);
+    expect(plain.checks.length).toBe(5);
+  });
+
   it("tests every code in one cart, removes each code, and always clears the cart", async () => {
     const s = fakeShopify({ codes: { SNORES10: { pct: 10 } } });
     const out = await verifyShopify(ctx(s.fetcher), [code("SNORES10"), code("FAKE20"), code("WELCOME", { first_order_only: true })]);

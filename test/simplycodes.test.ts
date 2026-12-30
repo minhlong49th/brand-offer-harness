@@ -43,3 +43,32 @@ describe("SimplyCodes API", () => {
     expect(asked[1]).toContain("cursor=50");
   });
 });
+
+describe("SimplyCodes ranking and code cap", () => {
+  const now = new Date("2026-12-30T00:00:00Z");
+  const promo = (code: string, o: Record<string, unknown> = {}) => ({ code, title: `${code} 10% off`, isCode: true, health: "green",
+    successRate: 50, lastWorkedOn: "2026-12-20", totalVerifications: 10, promotionDetails: { percentOff: 10 }, ...o });
+
+  it("ranks green, high-success, recently working codes first and dedupes across pages", async () => {
+    const { parseSimplycodesPages, scQuality } = await import("../src/pipeline/hints/simplycodes.js");
+    expect(scQuality({ health: "green", successRate: 100, lastWorkedOn: "2026-12-29", totalVerifications: 50 }, now))
+      .toBeGreaterThan(scQuality({ health: "yellow", successRate: -2, lastWorkedOn: "2026-10-15" }, now));
+    expect(scQuality({ successRate: 0.9 }, now)).toBeCloseTo(scQuality({ successRate: 90 }, now));
+    const pages = [
+      { url: "u1", body: { promotions: [promo("OLDISH", { health: "yellow", successRate: -2, lastWorkedOn: "2026-10-10" }), promo("GOOD", { successRate: 95, lastWorkedOn: "2026-12-29" })] } },
+      { url: "u2", body: { promotions: [promo("GOOD"), promo("MID", { successRate: 60 })] } },
+    ];
+    const out = parseSimplycodesPages(pages, { now });
+    expect(out.map(c => c.code)).toEqual(["GOOD", "MID", "OLDISH"]);
+  });
+
+  it("tries up to 10 codes when at least half come from SimplyCodes, 5 otherwise", async () => {
+    const { codeCap } = await import("../src/pipeline/verify/index.js");
+    const sc = (n: number) => Array.from({ length: n }, () => ({ source: "simplycodes" as const }));
+    const site = (n: number) => Array.from({ length: n }, () => ({ source: "brand_site" as const }));
+    expect(codeCap([...sc(8), ...site(2)])).toBe(10);
+    expect(codeCap([...sc(3), ...site(3)])).toBe(10);
+    expect(codeCap([...sc(2), ...site(4)])).toBe(5);
+    expect(codeCap(site(7))).toBe(5);
+  });
+});

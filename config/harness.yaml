@@ -42,6 +42,7 @@ verify:
   enabled: false               # bật ở giai đoạn 2
   playwright_fallback: true
   max_codes_per_brand: 5
+  max_codes_per_brand_simplycodes: 10   # khi ít nhất nửa số mã từ SimplyCodes; mỗi mã thêm khoảng 5 giây
   localize: true
   clear_retry: { after_min: 10, max_tries: 3 }
 browser:

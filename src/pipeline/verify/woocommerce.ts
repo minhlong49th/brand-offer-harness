@@ -5,9 +5,9 @@ const decode = (s: string) => s.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").r
   .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#8220;|&#8221;/g, '"').trim();
 
 /** WooCommerce Store API: Nonce và Cart-Token lấy từ header lần gọi đầu; mọi code thử trong một giỏ, gỡ code giữa các lần. */
-export async function verifyWoo(ctx: VerifyCtx, codes: CodeToCheck[]): Promise<VerifyOutcome> {
+export async function verifyWoo(ctx: VerifyCtx, codes: CodeToCheck[], cap?: number): Promise<VerifyOutcome> {
   const api = `${ctx.base}/wp-json/wc/store/v1`;
-  const todo = codes.filter(x => x.code).slice(0, cfg().verify.max_codes_per_brand);
+  const todo = codes.filter(x => x.code).slice(0, cap ?? cfg().verify.max_codes_per_brand);
   const checks: CodeCheck[] = [];
   let headers: Record<string, string> = {};
   const call = (path: string, body?: unknown, method: "GET" | "POST" = body === undefined ? "GET" : "POST") =>

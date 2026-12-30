@@ -56,12 +56,12 @@ async function canonicalBase(ctx: VerifyCtx): Promise<string> {
   return ctx.base;
 }
 
-export async function verifyShopify(ctx0: VerifyCtx, codes: CodeToCheck[]): Promise<VerifyOutcome> {
+export async function verifyShopify(ctx0: VerifyCtx, codes: CodeToCheck[], cap?: number): Promise<VerifyOutcome> {
   const c = cfg();
   let ctx = ctx0;
   let checksNote: string | undefined;
   const checks: CodeCheck[] = [];
-  const todo = codes.filter(x => x.code).slice(0, c.verify.max_codes_per_brand);
+  const todo = codes.filter(x => x.code).slice(0, cap ?? c.verify.max_codes_per_brand);
   let added = false;
   let outcome: VerifyOutcome;
   try {

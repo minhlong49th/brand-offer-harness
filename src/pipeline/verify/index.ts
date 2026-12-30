@@ -15,6 +15,13 @@ import { verifyWoo } from "./woocommerce.js";
  * duyệt. Code trình duyệt cũng không thử được (CAPTCHA, ô code chỉ ở checkout, ...) thì xếp hàng cho agent trên máy Long.
  * Gặp 429 thì dừng brand tới lần chạy sau. Code Long nhập và deal không thử.
  */
+/** Số mã thử giỏ tối đa cho brand này: 5, hoặc max_codes_per_brand_simplycodes khi ít nhất nửa số mã từ SimplyCodes. */
+export function codeCap(codes: Pick<Candidate, "source">[]): number {
+  const v = cfg().verify;
+  const sc = codes.filter(c => c.source === "simplycodes").length;
+  return codes.length && sc * 2 >= codes.length ? Math.max(v.max_codes_per_brand, v.max_codes_per_brand_simplycodes) : v.max_codes_per_brand;
+}
+
 export async function verifyAll(domain: string, platform: Platform, market: string | null, cands: Candidate[], fetcher: Fetcher,
   opts: { driver?: BrowserDriver } = {}): Promise<{ cands: Candidate[]; outcome: VerifyOutcome }> {
   // Mỗi code thử một lần, nguồn mạnh trước (trang brand trước trang coupon), vì mỗi brand chỉ thử tối đa max_codes_per_brand code.
@@ -23,16 +30,17 @@ export async function verifyAll(domain: string, platform: Platform, market: stri
     .sort((a, b) => RANK.indexOf(a.source) - RANK.indexOf(b.source))
     .filter(c => { const k = c.code!.toUpperCase(); if (seen.has(k)) return false; seen.add(k); return true; });
   if (!codes.length) return { cands, outcome: { checks: [] } };
+  const cap = codeCap(codes);
   const ctx = { domain, base: `https://${domain}`, market, jar: new CookieJar(), fetcher };
   let outcome: VerifyOutcome;
-  if (platform === "shopify") outcome = await verifyShopify(ctx, codes);
-  else if (platform === "woocommerce") outcome = await verifyWoo(ctx, codes);
+  if (platform === "shopify") outcome = await verifyShopify(ctx, codes, cap);
+  else if (platform === "woocommerce") outcome = await verifyWoo(ctx, codes, cap);
   else outcome = { checks: codes.map(c => ({ code: c.code!, result: "unverifiable", method: "none", reason: "needs_browser" })) };
 
   const retry = outcome.blocked ? [] : outcome.checks.filter(k => k.reason === "needs_browser" || (k.reason === "error" && cfg().verify.playwright_fallback));
   if (retry.length && opts.driver) {
     const byCode = new Set(retry.map(k => k.code.toUpperCase()));
-    const b = await verifyBrowser(opts.driver, domain, platform, codes.filter(c => byCode.has(c.code!.toUpperCase())));
+    const b = await verifyBrowser(opts.driver, domain, platform, codes.filter(c => byCode.has(c.code!.toUpperCase())), cap);
     const got = new Map(b.checks.map(k => [k.code.toUpperCase(), k] as const));
     outcome = { ...outcome, checks: outcome.checks.map(k => got.get(k.code.toUpperCase()) ?? k),
       blocked: outcome.blocked ?? b.blocked, cartLeft: outcome.cartLeft || b.cartLeft };

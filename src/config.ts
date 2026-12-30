@@ -45,6 +45,8 @@ export const HarnessConfig = z.object({
     enabled: z.boolean(),
     playwright_fallback: z.boolean(),
     max_codes_per_brand: z.number().int().min(1).max(5),
+    // Khi ít nhất một nửa số mã cần thử đến từ SimplyCodes, thử tới số này (Long chọn 30/12: mã SimplyCodes áp được 57%).
+    max_codes_per_brand_simplycodes: z.number().int().min(1).max(10).default(10),
     localize: z.boolean(),
     clear_retry: z.object({ after_min: z.number().positive(), max_tries: z.number().int().min(0) }),
   }),

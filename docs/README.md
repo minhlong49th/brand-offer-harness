@@ -26,7 +26,7 @@ Hai tài liệu đầu là bản chép từ claude.ai ngày 30/12/2026. Phần d
 
 ### Thử giỏ
 
-- Shopify và WooCommerce thử qua HTTP. Mỗi brand thử tối đa 5 mã, nguồn mạnh trước.
+- Shopify và WooCommerce thử qua HTTP. Mỗi brand thử tối đa 5 mã, nguồn mạnh trước. Từ 30/12, khi ít nhất nửa số mã đến từ SimplyCodes thì thử tới 10 mã (`verify.max_codes_per_brand_simplycodes`), và mã SimplyCodes được xếp theo health, tỷ lệ thành công, lần cuối còn chạy và số lần test trước khi chọn.
 - `BrowserDriver` và bản Playwright đã viết, nhưng tắt trên VPS vì image chưa cài Playwright. Magento và BigCommerce vì vậy chưa thử giỏ được.
 - Đoán market cho domain `.com` không phải Shopify từ ngôn ngữ, địa chỉ, số điện thoại và trang shipping.
 

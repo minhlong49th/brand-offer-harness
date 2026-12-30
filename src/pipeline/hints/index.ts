@@ -6,7 +6,7 @@ import type { Candidate } from "../../schema.js";
 import type { Fetcher } from "../probe.js";
 import { goodshopUrl, parseGoodshop } from "./goodshop.js";
 import { parseSlickdeals, slickdealsUrl } from "./slickdeals.js";
-import { fetchSimplycodes, parseSimplycodes } from "./simplycodes.js";
+import { fetchSimplycodes, parseSimplycodesPages } from "./simplycodes.js";
 import { LayoutError, parseHintPage, type SiteRules } from "./parse.js";
 
 export const HINT_SITES: SiteRules[] = [
@@ -70,7 +70,7 @@ export async function collectHints(brand: string, domain: string, fetcher: Fetch
       if (r.status === 403 || r.status === 429 || r.status === 401) out.review.push(`simplycodes: HTTP ${r.status}, skipped`);
       else if (r.status && r.status !== 404) out.review.push(`simplycodes: HTTP ${r.status}`);
       const dropped: string[] = [];
-      const found = r.bodies.flatMap(b => parseSimplycodes(b.body, b.url, {}, dropped));
+      const found = parseSimplycodesPages(r.bodies, {}, dropped);
       out.candidates.push(...found);
       if (found.length) out.review.push(`simplycodes: ${found.filter(x => x.kind === "code").length} codes and ${found.filter(x => x.kind === "deal").length} deals from the API, unverified`);
       if (dropped.length) out.review.push(`simplycodes: dropped ${dropped.length}: ${dropped.slice(0, 6).join(", ")}`);

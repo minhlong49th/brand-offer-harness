@@ -55,10 +55,10 @@ function productLink(base: string, html: string): string | null {
  * Dừng và ghi unverifiable khi gặp CAPTCHA, trang chặn bot, trang đăng nhập, khi ô code chỉ có ở checkout, hoặc quá brand_timeout_ms.
  * Chỉ gõ code vào ô code; không mở checkout và không bấm nút thanh toán (driver từ chối).
  */
-export async function verifyBrowser(driver: BrowserDriver, domain: string, platform: Platform, codes: CodeToCheck[]): Promise<VerifyOutcome> {
+export async function verifyBrowser(driver: BrowserDriver, domain: string, platform: Platform, codes: CodeToCheck[], cap?: number): Promise<VerifyOutcome> {
   const c = cfg();
   const base = `https://${domain}`;
-  const todo = codes.filter(x => x.code).slice(0, c.verify.max_codes_per_brand);
+  const todo = codes.filter(x => x.code).slice(0, cap ?? c.verify.max_codes_per_brand);
   const checks: CodeCheck[] = [];
   const deadline = Date.now() + c.browser.brand_timeout_ms;
   const left = () => { if (Date.now() > deadline) throw new StopError("timeout"); };
