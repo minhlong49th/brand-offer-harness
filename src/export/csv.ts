@@ -11,6 +11,8 @@ const LABEL: Record<Offer["discount_type"], string> = {
 export interface BrandOut {
   brand: string; market: string; brand_type: string; categories: string[]; domain: string;
   affiliate_link: string; logo: string | null; about: string | null; existing?: boolean;
+  /** Brand đã có nhưng lần này mới có about hoặc logo: vẫn xuất, vì coupon-aggregator chưa có giá trị đó. */
+  aboutNew?: boolean; logoNew?: boolean;
   /** Trang chủ sau redirect; dùng làm target_url cho dòng code. */
   home?: string;
 }
@@ -50,7 +52,7 @@ export function toRows(items: { brand: BrandOut; offers: Offer[] }[]): { rows: R
       const storeKey = `${b.domain}|${b.market}`; const firstStore = !seenStore.has(storeKey); seenStore.add(storeKey);
       rows.push({
         brand: b.brand, market: b.market, brand_type: b.brand_type, categories: b.categories.slice(0, 1).join("|"), domain: b.domain,
-        affiliate_link: b.affiliate_link, logo: firstBrand && !b.existing ? b.logo ?? "" : "", about: firstStore && !b.existing ? b.about ?? "" : "",
+        affiliate_link: b.affiliate_link, logo: firstBrand && (!b.existing || b.logoNew) ? b.logo ?? "" : "", about: firstStore && (!b.existing || b.aboutNew) ? b.about ?? "" : "",
         kind: o.kind, code: o.kind === "code" ? o.code ?? "" : "", target_url: target,
         discount_type: LABEL[o.discount_type], value: o.value === null ? "" : String(o.value),
         min_order: o.min_order === null ? "" : String(o.min_order), product: clipProduct(o.product) ?? "", title: o.title, ends: o.ends ?? "",

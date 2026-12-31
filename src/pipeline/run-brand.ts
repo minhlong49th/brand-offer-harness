@@ -140,6 +140,7 @@ export async function runBrand(link: string, deps: ResearchDeps = {}): Promise<B
   const brand: BrandOut | null = d.market && d.brand_type ? {
     brand: d.brand ?? d.domain, market: d.market, brand_type: d.brand_type, categories: d.categories, domain: d.domain,
     affiliate_link: d.affiliate_link, logo: d.logo, about: d.about, existing: d.existing,
+    ...(d.about_new ? { aboutNew: true } : {}), ...(d.logo_new ? { logoNew: true } : {}),
     home: d.evidence.market?.url ?? `https://${d.domain}/`,
   } : null;
   return { link, brand, published, held, review, costUsd, llmCalls: r.ctx.llmCalls };

@@ -80,3 +80,25 @@ describe("runBrand when the homepage is blocked", () => {
     expect(saved.at(-1)?.reviewReasons).toContain("home_blocked");
   }, 30000);
 });
+
+describe("runBrand for a brand already in the DB without about", () => {
+  it("writes the missing about on a later run and exports it", async () => {
+    _resetRobots(); _resetHintSpacing();
+    const { toRows } = await import("../src/export/csv.js");
+    const fetcher: Fetcher = async url => new URL(url).host === "blocked.example" && new URL(url).pathname === "/"
+      ? new Response(BLOCK_PAGE, { status: 403 }) : new Response("nf", { status: 404 });
+    const store = memoryStore({ exclusive: { "blocked.example": [exclusive] } });
+    // Lần 1: tìm kiếm không ra gì, brand được ghi với about trống.
+    const m1 = scriptedModel([{ offers: [] }]);
+    const r1 = await runBrand("https://blocked.example/?ref=1", { fetcher, store, search: async () => [], gateway: makeGateway({ model: m1.model, sink: async () => {} }) });
+    expect(r1.review).toContain("about_skipped: no source text");
+    expect((store.saved.brands as { about: string | null }[]).at(-1)?.about).toBeNull();
+    // Lần 2: tìm kiếm có kết quả, about được viết dù brand đã có trong DB, và được xuất ra CSV.
+    _resetRobots(); _resetHintSpacing();
+    const m2 = scriptedModel([{ about: ABOUT }, { categories: ["Health & Wellness"] }, { offers: [] }]);
+    const r2 = await runBrand("https://blocked.example/?ref=1", { fetcher, store, search: async () => HITS, gateway: makeGateway({ model: m2.model, sink: async () => {} }) });
+    expect(r2.brand).toMatchObject({ existing: true, aboutNew: true, about: ABOUT, categories: ["Health & Wellness"] });
+    const { rows } = toRows([{ brand: r2.brand!, offers: r2.published }]);
+    expect(rows[0]!.about).toBe(ABOUT);
+  }, 30000);
+});
