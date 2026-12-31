@@ -34,6 +34,8 @@ Hai tài liệu đầu là bản chép từ claude.ai ngày 30/12/2026. Phần d
 
 - Từ 31/12, trang chủ trả 400 trở lên (403 chặn bot, 429, 5xx) thì harness không dùng chữ, tên, logo hay link trên trang đó, và không lưu hash của nó. Tên, about, market và brand_type lấy từ kết quả tìm kiếm (`site:domain`, thêm `"domain"` khi ít hơn 3 kết quả), giá trị đoán ghi `market_guessed` hoặc `brand_type_guessed` và brand vào hàng duyệt với lý do `home_blocked`. Mã của Long, site gợi ý, agent tìm thêm và deal giá Shopify (khi `meta.json` vẫn đọc được) vẫn chạy như brand khác. Offer cũ của brand không bị tắt ở lần chạy đó. Không đổi IP, trình duyệt hay cách gọi để vượt chặn. Long (31/12): mục tiêu là lấy nhiều thông tin brand nhất có thể.
 
+- Cũng từ 31/12, brand đã có trong DB mà about hoặc category còn trống được viết about và chọn category ở lần chạy sau (trừ brand Long đã duyệt). About hoặc logo mới có như vậy vẫn được xuất ra CSV dù brand không mới.
+
 ### File xuất
 
 - `offers.csv` có 19 cột: 18 cột importer cộng `Verified`. `Verified = Y` khi mã áp được trong giỏ thử, hoặc deal thấy trên chính site brand. Importer bỏ qua cột lạ.

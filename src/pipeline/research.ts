@@ -18,7 +18,8 @@ const MARKET_CURRENCY: Record<string, string> = { US: "USD", UK: "GBP", CA: "CAD
 import type { Fetcher } from "./probe.js";
 
 export interface ResearchResult {
-  draft?: Omit<BrandDraft, "pages"> & { about: string | null; categories: string[]; existing: boolean };
+  /** about_new, logo_new: brand đã có trong DB nhưng thiếu about hoặc logo, lần này mới có, nên vẫn xuất ra CSV. */
+  draft?: Omit<BrandDraft, "pages"> & { about: string | null; categories: string[]; existing: boolean; about_new?: boolean; logo_new?: boolean };
   candidates: Candidate[];
   dropped: Dropped[];
   review: string[];
@@ -72,7 +73,11 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
 
   let about: string | null = existing?.about ?? null;
   let categories: string[] = (existing?.categories ?? []).slice(0, 1);
-  if (!existing) {
+  // Brand mới, hoặc brand đã có mà about hay category còn trống (Long, 31/12/2026: lấy đủ thông tin brand nhất có thể).
+  // Brand Long đã duyệt trong NocoDB thì giữ nguyên giá trị Long để.
+  const fillAbout = !existing || (!existing.about && !existing.reviewed);
+  const fillCategories = !existing || (!categories.length && !existing.reviewed);
+  if (fillAbout) {
     // Trang chủ bị chặn mà tìm kiếm không ra gì: không gọi model viết about từ chữ trống hay chữ của trang chặn.
     const source = homeBlocked ? blockedText : aboutSource(null, pages[0]!.text);
     if (source.trim()) {
@@ -80,8 +85,10 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
       about = ab.about;
       if (!about) review.push(`about_failed: ${ab.issues.join("; ")}`);
     } else review.push("about_skipped: no source text");
-    if (d.brand_type) categories = await pickCategories(d.brand_type, brand, about, [], gw, ctx).catch(() => []);
   }
+  if (fillCategories && d.brand_type) categories = await pickCategories(d.brand_type, brand, about, [], gw, ctx).catch(() => []);
+  const aboutNew = Boolean(existing && !existing.about && about);
+  const logoNew = Boolean(existing && !existing.logo && d.logo);
   if (!categories.length) review.push("categories_missing");
 
   // Trang chặn không được lưu hash, để lần sau trang thật luôn được đọc lại.
@@ -125,6 +132,7 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
     }
   }
   candidates.push(...await store.exclusiveCodes(d.domain));
-  return { draft: { ...d, about, categories, existing: Boolean(existing) }, candidates, dropped, review, llm, ctx, reusedOffers,
+  return { draft: { ...d, about, categories, existing: Boolean(existing), ...(aboutNew ? { about_new: true } : {}), ...(logoNew ? { logo_new: true } : {}) },
+    candidates, dropped, review, llm, ctx, reusedOffers,
     ...(homeBlocked ? { homeBlocked: true } : {}) };
 }
