@@ -1,0 +1,14 @@
+{
+  "brands": 0,
+  "done": 0,
+  "failed": 0,
+  "avg_published_per_brand": 0,
+  "pct_brands_with_3_offers": 0,
+  "pct_codes_cart_tested": 0,
+  "cart_ok": 0,
+  "cart_failed": 0,
+  "avg_cost_usd_per_brand": 0,
+  "total_cost_usd": 0,
+  "avg_llm_calls_per_brand": 0,
+  "errors_by_step": {}
+}

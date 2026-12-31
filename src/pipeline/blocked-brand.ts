@@ -4,6 +4,7 @@ import { loadPrompt } from "../llm/prompts.js";
 import type { SearchHit } from "../net/search.js";
 import { search as webSearch, searchConfigured } from "../net/search.js";
 import { cleanName } from "./brand-info.js";
+import { foreignCcTld } from "./decide.js";
 import type { Fetcher } from "./probe.js";
 
 /**
@@ -65,6 +66,21 @@ export async function guessBlockedBrand(domain: string, text: string, gw: Gatewa
   let marketDefaulted = false;
   const english = !/[äöüßéèàñ]/i.test(text) && /\b(the|and|for|with|your)\b/i.test(text);
   if (!market && g.brand_type === "saas" && english) { market = "US"; marketDefaulted = true; }
+  return { name, brandType: g.brand_type, market, reason: g.reason.slice(0, 200), marketDefaulted };
+}
+
+/**
+ * Một lượt gọi model đọc chữ trang chủ khi trang đọc được mà luật không ra market hoặc brand_type (Long chọn 31/12/2026, sửa D).
+ * Domain có đuôi nước ngoài market (.se, .pk...) thì không nhận market model đoán. SaaS tiếng Anh không rõ market thì đoán US.
+ * Mọi giá trị ở đây là đoán, nên brand vào hàng duyệt.
+ */
+export async function guessHomeBrand(domain: string, lang: string | null, text: string, gw: Gateway, ctx: LlmCtx): Promise<BrandGuess> {
+  const g = await gw.callJson(ctx, "home_brand", Guess, loadPrompt("home-brand", { domain, lang: lang ?? "unknown" }), text.slice(0, 6000));
+  const name = g.name && nameMatchesDomain(g.name, domain) ? cleanName(g.name) : null;
+  let market = foreignCcTld(domain) ? null : g.market;
+  let marketDefaulted = false;
+  const english = (!lang || lang.toLowerCase().startsWith("en")) && /\b(the|and|for|with|your)\b/i.test(text);
+  if (!market && g.brand_type === "saas" && english && !foreignCcTld(domain)) { market = "US"; marketDefaulted = true; }
   return { name, brandType: g.brand_type, market, reason: g.reason.slice(0, 200), marketDefaulted };
 }
 
