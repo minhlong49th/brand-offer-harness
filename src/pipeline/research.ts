@@ -7,7 +7,7 @@ import { makeGateway, type CallSink, type Gateway, type LlmCallRecord, type LlmC
 import { get as httpGet } from "../net/http.js";
 import type { Candidate } from "../schema.js";
 import { aboutSource, writeAbout } from "./about.js";
-import { blockedBrandInfo } from "./blocked-brand.js";
+import { blockedBrandInfo, guessBlockedBrand } from "./blocked-brand.js";
 import { guessMarket } from "./decide.js";
 import { brandStep, type BrandDraft } from "./brand-step.js";
 import { pickCategories } from "./categories.js";
@@ -54,12 +54,23 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
     const info = await blockedBrandInfo(d.domain, { ...(deps.search ? { search: deps.search } : {}), fetcher: deps.fetcher ?? httpGet });
     review.push(...info.review);
     blockedText = info.text;
-    if (info.name) { d.brand = info.name; d.evidence.brand = { url: `https://${d.domain}/`, quote: `search result title: ${info.name}`, source: "search" }; }
-    if (!d.market && info.text) {
-      const g = guessMarket({ lang: null, domain: d.domain, text: info.text });
-      if (g) { d.market = g.market; review.push(`market_guessed: ${g.market} (search results: ${g.reason})`); d.evidence.market = { url: `https://${d.domain}/`, quote: `guessed from search results: ${g.reason}` }; }
+    // Model đọc kết quả tìm kiếm (Long chọn 31/12/2026); lỗi thì quay về luật cũ (tiêu đề, regex).
+    const guess = info.text ? await guessBlockedBrand(d.domain, info.text, gw, ctx).catch(e => { review.push(`blocked_guess_failed: ${String(e).slice(0, 120)}`); return null; }) : null;
+    const name = guess?.name ?? info.name;
+    if (name) { d.brand = name; d.evidence.brand = { url: `https://${d.domain}/`, quote: `from search results: ${name}`, source: "search" }; }
+    if (!d.market) {
+      if (guess?.market) {
+        d.market = guess.market;
+        const why = guess.marketDefaulted ? "SaaS, English results, no country shown" : guess.reason;
+        review.push(`market_guessed: ${guess.market} (search results: ${why})`);
+        d.evidence.market = { url: `https://${d.domain}/`, quote: `guessed from search results: ${why}` };
+      } else if (info.text) {
+        const g = guessMarket({ lang: null, domain: d.domain, text: info.text });
+        if (g) { d.market = g.market; review.push(`market_guessed: ${g.market} (search results: ${g.reason})`); d.evidence.market = { url: `https://${d.domain}/`, quote: `guessed from search results: ${g.reason}` }; }
+      }
     }
-    if (!d.brand_type && info.brandType) { d.brand_type = info.brandType; review.push(`brand_type_guessed: ${info.brandType} (search results)`); }
+    const bt = guess?.brandType ?? info.brandType;
+    if (!d.brand_type && bt) { d.brand_type = bt; review.push(`brand_type_guessed: ${bt} (search results${guess?.brandType ? `: ${guess.reason}` : ""})`); }
   }
   const brand = d.brand ?? d.domain;
   const existing = await store.getBrand(d.domain);
