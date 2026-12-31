@@ -34,6 +34,7 @@ Hai tài liệu đầu là bản chép từ claude.ai ngày 30/12/2026. Phần d
 
 - `offers.csv` có 19 cột: 18 cột importer cộng `Verified`. `Verified = Y` khi mã áp được trong giỏ thử, hoặc deal thấy trên chính site brand. Importer bỏ qua cột lạ.
 - `target_url` để trống khi chỉ là trang chủ brand, hoặc khi affiliate link không có mã theo dõi gắn được (link không nằm trên domain brand, như Impact hay Social Snowball). Dòng code để trống `target_url`. Lưu ý: importer có thể từ chối dòng deal không có `target_url`.
+- Từ 31/12, mỗi brand chỉ có 1 category (cái phù hợp nhất), và `product` tối đa 60 ký tự (cắt ở ranh giới từ).
 - Tên brand được làm sạch (ký tự HTML, ®, Inc, LLC...). Thêm ứng viên logo từ header.
 - `review.md` mở đầu bằng bảng site lỗi và site không có offer (site, URL, affiliate link, lỗi).
 

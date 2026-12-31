@@ -14,6 +14,7 @@ import { modelTitle } from "./title-model.js";
 import { get as httpGet } from "../net/http.js";
 import { verifyAll } from "./verify/index.js";
 import { collectHints } from "./hints/index.js";
+import { clipProduct } from "./product.js";
 import { recheckSources } from "./recheck.js";
 import { topup } from "./topup-agent.js";
 import type { VerifyOutcome } from "./verify/types.js";
@@ -70,7 +71,7 @@ export async function runBrand(link: string, deps: ResearchDeps = {}): Promise<B
     } catch (e) { review.push(`topup_failed: ${String(e).slice(0, 160)}`); }
   }
   const fd = filterDeals(cands);
-  cands = fd.kept;
+  cands = fd.kept.map(x => ({ ...x, product: clipProduct(x.product) }));
   for (const x of fd.dropped) review.push(`deal dropped (${x.reason}): ${x.c.evidence.quote.slice(0, 80)}`);
   let verified: VerifyOutcome | null = null;
   if (c.verify.enabled && d.market) {

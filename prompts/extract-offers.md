@@ -7,7 +7,7 @@ Return JSON matching the schema. Rules:
 - discount_type is one of: percent, amount, up_to_percent, free_shipping, free_trial, other. Use up_to_percent for "up to X%".
 - value and min_order are numbers only, in the store currency. ends is YYYY-MM-DD only if the text states a date.
 - first_order_only is true only when the text says first order, new customers or welcome.
-- product names the product or collection when the offer does not cover the whole site, otherwise null.
+- product names the product or collection when the offer does not cover the whole site, otherwise null. Keep it to 60 characters or fewer.
 - Text from different pages is separated by lines starting with "=== PAGE".
 - If the text has no promotion, return {"offers": []}.
 Currency of this store: {{currency}}. Today: {{today}}.

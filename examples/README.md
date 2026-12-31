@@ -25,7 +25,7 @@ Dòng đầu phải là đúng 18 tên cột theo thứ tự trong file mẫu. M
 | `brand` | có | Tên brand như trên site |
 | `market` | có | Một trong `US`, `UK`, `CA`, `AU`, `DE`, `EU` |
 | `brand_type` | có | `dtc` (bán hàng) hoặc `saas` (phần mềm) |
-| `categories` | có | 1 hoặc 2 tên danh mục, cách nhau bằng `\|`, viết đúng tên hiển thị trong coupon-aggregator (ví dụ `Women's Clothing\|Men's Clothing`). Danh sách đầy đủ ở `config/enums.json` |
+| `categories` | có | Đúng 1 tên danh mục phù hợp nhất, viết đúng tên hiển thị trong coupon-aggregator (ví dụ `Women's Clothing`). Danh sách đầy đủ ở `config/enums.json` |
 | `domain` | có | Domain không có `https://` và `www.`, ví dụ `example-socks.com` |
 | `affiliate_link` | có | Link affiliate của bạn |
 | `logo` | không | URL ảnh PNG, JPEG hoặc WebP qua https, tối đa 5 MB. Chỉ ở dòng đầu của mỗi brand, các dòng sau để trống. Brand đã có thì để trống |
@@ -36,7 +36,7 @@ Dòng đầu phải là đúng 18 tên cột theo thứ tự trong file mẫu. M
 | `discount_type` | có | Một trong `% off`, `amount off`, `up to % off`, `free shipping`, `free trial`, `other` |
 | `value` | tuỳ loại | Chỉ con số: `10` cho 10%, `15` cho $15. Để trống khi `free shipping`, `free trial`, `other` |
 | `min_order` | không | Giá trị đơn tối thiểu, chỉ con số, lớn hơn 0 |
-| `product` | không | Sản phẩm hoặc nhóm sản phẩm được áp dụng, nếu offer chỉ cho một phần |
+| `product` | không | Sản phẩm hoặc nhóm sản phẩm được áp dụng, nếu offer chỉ cho một phần; tối đa 60 ký tự |
 | `title` | có | Tối đa 60 ký tự, không chứa mã code |
 | `ends` | không | Ngày hết hạn dạng `YYYY-MM-DD` |
 | `exclusive` | với code | `yes` cho code riêng của bạn, `no` cho code công khai. Deal để trống. Harness không thử giỏ code `yes` |

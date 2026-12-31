@@ -53,7 +53,7 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
   }
 
   let about: string | null = existing?.about ?? null;
-  let categories: string[] = existing?.categories ?? [];
+  let categories: string[] = (existing?.categories ?? []).slice(0, 1);
   if (!existing) {
     const ab = await writeAbout(brand, aboutSource(null, pages[0]!.text), gw, ctx).catch(e => ({ about: null, issues: [String(e)] }));
     about = ab.about;

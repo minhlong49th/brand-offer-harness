@@ -22,7 +22,7 @@ export const Brand = z.object({
   brand_type: BrandType.nullable(),
   logo: z.string().url().nullable(),
   about: z.string().min(300).max(500).nullable(), // chữ thường, câu đầu <= 155 ký tự
-  categories: z.array(z.string()).min(1).max(2), // tên hiển thị của coupon-aggregator
+  categories: z.array(z.string()).min(1).max(1), // tên hiển thị của coupon-aggregator; Long (31/12): chỉ 1 category phù hợp nhất
   evidence: z.record(z.string(), Evidence),
   notes: z.array(z.string()),
 });

@@ -1,4 +1,5 @@
 import type { Offer } from "../schema.js";
+import { clipProduct } from "../pipeline/product.js";
 import { EXPORT_COLUMNS, type Row, validateRow } from "../pipeline/validate-offer.js";
 import { trackingParams, withTracking } from "./tracking.js";
 
@@ -48,11 +49,11 @@ export function toRows(items: { brand: BrandOut; offers: Offer[] }[]): { rows: R
       const firstBrand = !seenBrand.has(b.domain); seenBrand.add(b.domain);
       const storeKey = `${b.domain}|${b.market}`; const firstStore = !seenStore.has(storeKey); seenStore.add(storeKey);
       rows.push({
-        brand: b.brand, market: b.market, brand_type: b.brand_type, categories: b.categories.join("|"), domain: b.domain,
+        brand: b.brand, market: b.market, brand_type: b.brand_type, categories: b.categories.slice(0, 1).join("|"), domain: b.domain,
         affiliate_link: b.affiliate_link, logo: firstBrand && !b.existing ? b.logo ?? "" : "", about: firstStore && !b.existing ? b.about ?? "" : "",
         kind: o.kind, code: o.kind === "code" ? o.code ?? "" : "", target_url: target,
         discount_type: LABEL[o.discount_type], value: o.value === null ? "" : String(o.value),
-        min_order: o.min_order === null ? "" : String(o.min_order), product: o.product ?? "", title: o.title, ends: o.ends ?? "",
+        min_order: o.min_order === null ? "" : String(o.min_order), product: clipProduct(o.product) ?? "", title: o.title, ends: o.ends ?? "",
         exclusive: o.kind === "code" ? (o.exclusive ? "yes" : "no") : "",
         Verified: isVerified(o) ? "Y" : "",
       });

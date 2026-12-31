@@ -29,7 +29,7 @@ export function validateRow(r: Row): string[] {
   if (r.brand_type !== "dtc" && r.brand_type !== "saas") e.push(`brand_type ${r.brand_type}`);
   else {
     const cats = r.categories.split("|").map(s => s.trim()).filter(Boolean);
-    if (cats.length < 1 || cats.length > 2) e.push("categories count");
+    if (cats.length !== 1) e.push("categories count");
     for (const c of cats) if (!enums.categories[r.brand_type as "dtc" | "saas"].includes(c)) e.push(`category ${c}`);
   }
   if (r.kind !== "code" && r.kind !== "deal") e.push(`kind ${r.kind}`);
@@ -45,6 +45,7 @@ export function validateRow(r: Row): string[] {
   if (r.exclusive === "yes" && r.kind !== "code") e.push("only a code can be exclusive");
   if (r.Verified && r.Verified !== "Y") e.push("Verified must be Y or empty");
   if (!r.title || r.title.length > 60) e.push("title length");
+  if (r.product && r.product.length > 60) e.push("product length");
   if (r.code && r.title.toUpperCase().includes(r.code.toUpperCase())) e.push("title contains code");
   if (r.target_url) {
     try {
