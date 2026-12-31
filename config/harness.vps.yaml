@@ -5,3 +5,5 @@ hints:
 verify:
   enabled: true                # giai đoạn 2 từ Dec 28: thử giỏ qua HTTP (Shopify, WooCommerce)
   playwright_fallback: false   # image chưa cài Playwright
+mcp:
+  max_links_per_day: 2000      # Dec 31: Hermes chạy liên tục 1.218 brand approved (lô 50 link), không dừng ở 200 link/ngày
