@@ -38,6 +38,15 @@ Hai tài liệu đầu là bản chép từ claude.ai ngày 30/12/2026. Phần d
 
 - 31/12 (Long chọn): tên, brand_type và market của brand bị chặn do model đọc kết quả tìm kiếm (1 lượt gọi, prompts/blocked-brand.md). Tên phải khớp domain, không thì bỏ (lô 7 lấy nhầm tiêu đề trang chủ getillustrations.com). SaaS có kết quả tiếng Anh mà không rõ market thì đoán US. Model lỗi thì quay về luật cũ, ghi `blocked_guess_failed`. Mọi giá trị đoán vào hàng duyệt.
 
+### Nhận diện market và brand_type (31/12, sau lô 7 và 8, Long chọn "Sửa cả 5")
+
+- A. Link trỏ tới subdomain (store.feiyu-tech.com, intl.nubia.com, try.virtualemdr.com) thì đọc subdomain đó trước, ghi `host_subdomain`. Deal giá và giỏ thử chạy trên host đó; brand vẫn theo domain gốc. Subdomain lỗi hoặc chỉ là khung JS thì quay về domain gốc.
+- B. brand_type: JSON-LD SoftwareApplication là saas; site WordPress không có WooCommerce không còn bị gọi là woocommerce; WooCommerce không có sản phẩm mà có trang pricing là saas; link pricing tìm cả `#pricing`; site đầy giá mà không có trang pricing là dtc.
+- C. market: `.eu` và đuôi nước dùng euro là EU khi không đọc được tiền tệ; giá € trên site không phải tiếng Anh là EU (DE nếu tiếng Đức); giá ghi US$ là US; số +1 không còn làm mất luật "giá $ thì US"; luật $ áp cả .io, .app, .ai, .school...; SaaS tiếng Anh không rõ nước thì đoán US; tiền tệ đọc thêm từ `og:price:currency`.
+- D. Luật vẫn không ra market hoặc brand_type thì một lượt model đọc chữ trang chủ (prompts/home-brand.md, bước `home_brand`). Domain đuôi nước ngoài market (.se, .pk...) không nhận market model đoán.
+- E. Trang chủ 3xx không có trang đích, hoặc khung JS gần như không có chữ, đi đường của trang bị chặn (kết quả tìm kiếm), ghi `home_blocked: ... page has no readable text`.
+- Mọi giá trị đoán ghi `market_guessed` hoặc `brand_type_guessed` và brand vào hàng duyệt.
+
 ### File xuất
 
 - `offers.csv` có 19 cột: 18 cột importer cộng `Verified`. `Verified = Y` khi mã áp được trong giỏ thử, hoặc deal thấy trên chính site brand. Importer bỏ qua cột lạ.

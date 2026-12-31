@@ -7,8 +7,8 @@ import { makeGateway, type CallSink, type Gateway, type LlmCallRecord, type LlmC
 import { get as httpGet } from "../net/http.js";
 import type { Candidate } from "../schema.js";
 import { aboutSource, writeAbout } from "./about.js";
-import { blockedBrandInfo, guessBlockedBrand } from "./blocked-brand.js";
-import { guessMarket } from "./decide.js";
+import { blockedBrandInfo, guessBlockedBrand, guessHomeBrand } from "./blocked-brand.js";
+import { foreignCcTld, guessMarket } from "./decide.js";
 import { brandStep, type BrandDraft } from "./brand-step.js";
 import { pickCategories } from "./categories.js";
 import { extractOffers, type Dropped } from "./extract-offers.js";
@@ -52,10 +52,12 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
   const { pages, ...d } = step.draft;
   const ctx: LlmCtx = { runId: deps.runId ?? `cli-${Date.now()}`, domain: d.domain, llmCalls: 0 };
   const review = [...d.notes];
-  const homeBlocked = d.home_status >= 400;
+  const homeBlocked = d.home_status >= 400 || Boolean(d.home_unreadable);
+  const site = d.host ?? d.domain;
   let blockedText = "";
   if (homeBlocked) {
-    review.push(`home_blocked: HTTP ${d.home_status}, brand info taken from search results`);
+    review.push(d.home_unreadable ? `home_blocked: HTTP ${d.home_status}, page has no readable text, brand info taken from search results`
+      : `home_blocked: HTTP ${d.home_status}, brand info taken from search results`);
     const info = await blockedBrandInfo(d.domain, { ...(deps.search ? { search: deps.search } : {}), fetcher: deps.fetcher ?? httpGet });
     review.push(...info.review);
     blockedText = info.text;
@@ -76,6 +78,20 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
     }
     const bt = guess?.brandType ?? info.brandType;
     if (!d.brand_type && bt) { d.brand_type = bt; review.push(`brand_type_guessed: ${bt} (search results${guess?.brandType ? `: ${guess.reason}` : ""})`); }
+  }
+  if (!homeBlocked && (!d.market || !d.brand_type) && pages[0]?.text.trim()) {
+    // Trang chủ đọc được mà luật không quyết được: một lượt model đọc chữ trang chủ (sửa D, Long chọn 31/12/2026).
+    const g = await guessHomeBrand(d.domain, d.lang ?? null, pages[0].text, gw, ctx)
+      .catch(e => { review.push(`home_guess_failed: ${String(e).slice(0, 120)}`); return null; });
+    if (g && !d.brand_type && g.brandType) { d.brand_type = g.brandType; review.push(`brand_type_guessed: ${g.brandType} (homepage model: ${g.reason})`); }
+    if (g && !d.market && g.market && !foreignCcTld(d.domain)) {
+      d.market = g.market;
+      const why = g.marketDefaulted ? "SaaS, English site, no country shown" : g.reason;
+      review.push(`market_guessed: ${g.market} (homepage model: ${why})`);
+      d.evidence.market = { url: `https://${site}/`, quote: `guessed from homepage: ${why}` };
+    }
+    if (g && d.market) { const i = review.indexOf("market_unknown"); if (i >= 0) review.splice(i, 1); }
+    if (g && d.brand_type) { const i = review.indexOf("brand_type_unknown"); if (i >= 0) review.splice(i, 1); }
   }
   const brand = d.brand ?? d.domain;
   const existing = await store.getBrand(d.domain);
@@ -119,7 +135,7 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
     // vì products.json có thể không bị chặn như trang chủ. Mã của Long được thêm ở cuối hàm, site gợi ý ở runBrand.
     if (cfg().price_deals.enabled && d.platform === "shopify") {
       const pd = cfg().price_deals;
-      const got = await priceDeals(d.domain, deps.fetcher ?? httpGet, { maxCollections: pd.max_collections, collectionDeals: pd.collection_deals,
+      const got = await priceDeals(site, deps.fetcher ?? httpGet, { maxCollections: pd.max_collections, collectionDeals: pd.collection_deals,
         productDeals: pd.product_deals, minPercent: pd.min_percent, minAmount: pd.min_amount, navCollections: [],
         sameCurrency: Boolean(d.presentment_currency && d.market && MARKET_CURRENCY[d.market] === d.presentment_currency.toUpperCase()) })
         .catch(e => ({ candidates: [], review: [`price_deals_failed: ${String(e).slice(0, 120)}`] }));
@@ -138,14 +154,14 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
     const pdOpts = { maxCollections: pd.max_collections, collectionDeals: pd.collection_deals, productDeals: pd.product_deals,
       minPercent: pd.min_percent, minAmount: pd.min_amount };
     if (pd.enabled && d.platform === "shopify") {
-      const got = await priceDeals(d.domain, deps.fetcher ?? httpGet, { ...pdOpts, navCollections: step.draft.nav_collections ?? [],
+      const got = await priceDeals(site, deps.fetcher ?? httpGet, { ...pdOpts, navCollections: step.draft.nav_collections ?? [],
         // products.json trả giá theo tiền mà store hiển thị cho người gọi (theo IP, ví dụ VND khi chạy từ Việt Nam), không phải
         // tiền gốc của store. Lần chạy 7 ra "$4146000 Off" vì vậy. Nên chỉ ra deal số tiền khi tiền đang hiển thị trùng tiền market.
         sameCurrency: Boolean(d.presentment_currency && d.market && MARKET_CURRENCY[d.market] === d.presentment_currency.toUpperCase()) })
         .catch(e => ({ candidates: [], review: [`price_deals_failed: ${String(e).slice(0, 120)}`] }));
       candidates.push(...got.candidates); review.push(...got.review);
     } else if (pd.enabled && d.platform === "woocommerce") {
-      const got = await wooPriceDeals(d.domain, deps.fetcher ?? httpGet, { ...pdOpts, marketCurrency: d.market ? MARKET_CURRENCY[d.market] ?? null : null })
+      const got = await wooPriceDeals(site, deps.fetcher ?? httpGet, { ...pdOpts, marketCurrency: d.market ? MARKET_CURRENCY[d.market] ?? null : null })
         .catch(e => ({ candidates: [], review: [`price_deals_failed: ${String(e).slice(0, 120)}`] }));
       candidates.push(...got.candidates); review.push(...got.review);
     }

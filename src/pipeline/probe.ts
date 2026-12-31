@@ -59,6 +59,13 @@ function currencyFromJsonLd(ld: unknown[]): string | null {
  * Shopify.currency.active là tiền tệ hiển thị theo IP người gọi; chỉ khi rate là 1 thì nó mới là tiền tệ gốc của store.
  * meta.json.currency luôn là tiền tệ gốc nên được ưu tiên.
  */
+/** Tiền tệ trong thẻ meta og:price:currency, product:price:currency hoặc itemprop="priceCurrency" (site không phải Shopify, Woo). */
+function metaCurrency($: CheerioAPI): string | null {
+  const v = $('meta[property="og:price:currency"], meta[property="product:price:currency"], [itemprop="priceCurrency"]').first();
+  const c = (v.attr("content") ?? v.text() ?? "").trim().toUpperCase();
+  return /^[A-Z]{3}$/.test(c) ? c : null;
+}
+
 function shopifyFromHtml(html: string): { baseCurrency: string | null; presentment: string | null } | null {
   if (!/cdn\.shopify\.com|Shopify\.shop\s*=|myshopify\.com/.test(html)) return null;
   const block = html.match(/Shopify\.currency\s*=\s*(\{[^}]*\})/)?.[1] ?? "";
@@ -105,11 +112,14 @@ export async function probe(domain: string, jar: CookieJar, fetcher: Fetcher = h
   }
   if (/wp-content|woocommerce/i.test(html)) {
     const woo = await tryJson(fetcher, `${base}/wp-json/wc/store/v1/products?per_page=20`, jar);
-    return { ...common, platform: "woocommerce", shopName: null, presentmentCurrency: null,
-      currency: (Array.isArray(woo) ? woo[0]?.prices?.currency_code : null) ?? currencyFromJsonLd(jsonld),
+    // WordPress không có WooCommerce (không có dấu vết Woo trên trang, Store API không trả danh sách) không phải cửa hàng.
+    // Trước đây mọi site WordPress đều bị gọi là woocommerce, nên site SaaS như adalysis, kalixhealth bị coi là đang bán hàng.
+    if (/woocommerce/i.test(html) || Array.isArray(woo)) return { ...common, platform: "woocommerce", shopName: null, presentmentCurrency: null,
+      currency: (Array.isArray(woo) ? woo[0]?.prices?.currency_code : null) ?? currencyFromJsonLd(jsonld) ?? metaCurrency($),
       productCount: Array.isArray(woo) ? woo.length : null };
   }
+  const meta2 = metaCurrency($);
   const platform: Platform = /cdn\d*\.bigcommerce\.com|stencil-utils/.test(html) ? "bigcommerce"
     : /Magento_|mage\/cookies|requirejs-config/.test(html) ? "magento" : "other";
-  return { ...common, platform, currency: currencyFromJsonLd(jsonld), presentmentCurrency: null, shopName: null, productCount: null };
+  return { ...common, platform, currency: currencyFromJsonLd(jsonld) ?? meta2, presentmentCurrency: null, shopName: null, productCount: null };
 }
