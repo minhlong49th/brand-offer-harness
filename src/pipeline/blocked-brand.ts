@@ -1,3 +1,6 @@
+import { z } from "zod";
+import type { Gateway, LlmCtx } from "../llm/gateway.js";
+import { loadPrompt } from "../llm/prompts.js";
 import type { SearchHit } from "../net/search.js";
 import { search as webSearch, searchConfigured } from "../net/search.js";
 import { cleanName } from "./brand-info.js";
@@ -22,11 +25,47 @@ export interface BlockedInfo {
 const hostOf = (u: string) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
 export const onDomain = (u: string, domain: string) => { const h = hostOf(u); return h === domain || h.endsWith(`.${domain}`); };
 
-/** Tên brand từ tiêu đề kết quả trang chủ: phần trước dấu |, –, — hoặc -. */
-export function nameFromTitle(title: string): string | null {
-  const t = title.split(/\s[|–—-]\s/)[0]?.trim() ?? "";
-  if (!t || /^(home|homepage|welcome|access denied|just a moment)$/i.test(t)) return null;
-  return cleanName(t);
+const letters = (x: string) => x.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "");
+
+/** Tên có khớp domain không: chữ của tên nằm trong domain, hoặc domain nằm trong chữ của tên (getillustrations / Get Illustrations). */
+export function nameMatchesDomain(name: string, domain: string): boolean {
+  const n = letters(name), stem = letters(domain.replace(/^www\./, "").split(".")[0] ?? "");
+  return n.length >= 2 && stem.length >= 2 && (stem.includes(n) || n.includes(stem));
+}
+
+/**
+ * Tên brand từ tiêu đề kết quả: đoạn (tách bởi |, –, —, -, :) khớp với domain. Lô 7 (31/12) lấy nhầm cả tiêu đề
+ * "130K+ Free and Premium Vector Illustrations..." của getillustrations.com, nên đoạn không khớp domain thì bỏ.
+ */
+export function nameFromTitle(title: string, domain?: string): string | null {
+  const parts = title.split(/\s[|–—-]\s|:\s/).map(x => x.trim()).filter(Boolean);
+  const ok = (t: string) => !/^(home|homepage|welcome|access denied|just a moment)$/i.test(t);
+  const pick = domain ? parts.find(p => ok(p) && nameMatchesDomain(p, domain)) : parts.find(ok);
+  return pick ? cleanName(pick) : null;
+}
+
+const Market = z.enum(["US", "UK", "CA", "AU", "DE", "EU"]);
+const Guess = z.object({
+  name: z.string().nullable(),
+  brand_type: z.enum(["dtc", "saas"]).nullable(),
+  market: Market.nullable(),
+  reason: z.string(),
+});
+export interface BrandGuess { name: string | null; brandType: "dtc" | "saas" | null; market: z.infer<typeof Market> | null; reason: string; marketDefaulted: boolean }
+
+/**
+ * Một lượt gọi model đọc kết quả tìm kiếm (Long chọn 31/12/2026), thay cho đoán bằng regex: tên, brand_type, market.
+ * Tên không khớp domain thì bỏ. SaaS mà kết quả tiếng Anh không cho biết market thì đoán US (SaaS bán toàn cầu).
+ * Mọi giá trị ở đây là đoán, nên brand vào hàng duyệt.
+ */
+export async function guessBlockedBrand(domain: string, text: string, gw: Gateway, ctx: LlmCtx): Promise<BrandGuess> {
+  const g = await gw.callJson(ctx, "blocked_brand", Guess, loadPrompt("blocked-brand", { domain }), text.slice(0, 6000));
+  const name = g.name && nameMatchesDomain(g.name, domain) ? cleanName(g.name) : null;
+  let market = g.market;
+  let marketDefaulted = false;
+  const english = !/[äöüßéèàñ]/i.test(text) && /\b(the|and|for|with|your)\b/i.test(text);
+  if (!market && g.brand_type === "saas" && english) { market = "US"; marketDefaulted = true; }
+  return { name, brandType: g.brand_type, market, reason: g.reason.slice(0, 200), marketDefaulted };
 }
 
 /** Đoán dtc hay saas từ chữ của kết quả tìm kiếm. Hòa hoặc không có dấu hiệu thì null. */
@@ -63,8 +102,8 @@ export async function blockedBrandInfo(domain: string, deps: { search?: typeof w
   const others = other.slice(0, 3);
   out.ownHits = own.length; out.otherHits = others.length;
   if (!own.length && !others.length) { out.review.push("blocked_search_empty: no search results for the brand"); return out; }
-  const home = own.find(h => { try { const p = new URL(h.url).pathname; return p === "/" || p === ""; } catch { return false; } }) ?? own[0];
-  out.name = home ? nameFromTitle(home.title) : null;
+  const isHome = (h: SearchHit) => { try { const p = new URL(h.url).pathname; return p === "/" || p === ""; } catch { return false; } };
+  out.name = [...own.filter(isHome), ...own.filter(h => !isHome(h))].map(h => nameFromTitle(h.title, bare)).find(Boolean) ?? null;
   out.text = [
     own.length ? `Search result titles and descriptions of the brand's own pages on ${bare}:\n${own.slice(0, 8).map(line).join("\n")}` : "",
     others.length ? `Other pages that mention ${bare}:\n${others.map(line).join("\n")}` : "",

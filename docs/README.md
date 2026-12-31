@@ -36,6 +36,8 @@ Hai tài liệu đầu là bản chép từ claude.ai ngày 30/12/2026. Phần d
 
 - Cũng từ 31/12, brand đã có trong DB mà about hoặc category còn trống được viết about và chọn category ở lần chạy sau (trừ brand Long đã duyệt). About hoặc logo mới có như vậy vẫn được xuất ra CSV dù brand không mới.
 
+- 31/12 (Long chọn): tên, brand_type và market của brand bị chặn do model đọc kết quả tìm kiếm (1 lượt gọi, prompts/blocked-brand.md). Tên phải khớp domain, không thì bỏ (lô 7 lấy nhầm tiêu đề trang chủ getillustrations.com). SaaS có kết quả tiếng Anh mà không rõ market thì đoán US. Model lỗi thì quay về luật cũ, ghi `blocked_guess_failed`. Mọi giá trị đoán vào hàng duyệt.
+
 ### File xuất
 
 - `offers.csv` có 19 cột: 18 cột importer cộng `Verified`. `Verified = Y` khi mã áp được trong giỏ thử, hoặc deal thấy trên chính site brand. Importer bỏ qua cột lạ.
