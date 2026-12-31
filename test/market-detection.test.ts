@@ -187,3 +187,38 @@ describe("homepage model when the rules cannot decide (D)", () => {
     expect(g).toMatchObject({ brandType: "dtc", market: null });
   });
 });
+
+describe("follow-ups from the re-run of 22 brands (31/12/2026)", () => {
+  it("does not count the host_subdomain note as a domain error in the report", async () => {
+    const { stepOf } = await import("../src/export/run-report.js");
+    expect(stepOf("host_subdomain: store.feiyu-tech.com")).toBeNull();
+    expect(stepOf("needs_domain (impact): impact short link hides the destination")).toBe("domain");
+  });
+  it("falls back to the root domain when the subdomain is a small app page (app.mobilemonkey.com)", async () => {
+    const { fetcher } = route({
+      "https://app.mobilemonkey.com/": page('<html><head><script src="/app.js"></script></head><body><div id="root">Loading app</div></body></html>'),
+      "https://mobilemonkey.com/": page(html(`<a href="/pricing">Pricing</a> Start free trial. ${filler(20)}`, "", "en-us")),
+    });
+    const r = await brandStep("https://app.mobilemonkey.com/signup?a_aid=x", fetcher);
+    if (!r.ok) throw new Error("not ok");
+    expect(r.draft).toMatchObject({ host: "mobilemonkey.com", brand_type: "saas", market: "US" });
+    expect(r.draft.notes.some(n => n.startsWith("host_subdomain"))).toBe(false);
+  });
+  it("picks the category again when the stored one belongs to the other brand_type (indiegala)", async () => {
+    const store = memoryStore();
+    await store.saveBrand({ domain: "toolbox.example", brand: "Toolbox", affiliateLink: "https://toolbox.example/", platform: "other", currency: null,
+      market: null, brandType: "dtc", logo: null, about: "Toolbox makes tools.", categories: ["Entertainment"], evidence: {}, notes: [] });
+    const seen: string[] = [];
+    const { fetcher } = route({ "https://toolbox.example/": page(html(`Plan your projects. ${filler(20)}`,
+      '<script type="application/ld+json">{"@type":"SoftwareApplication","name":"Toolbox"}</script>')) });
+    const r = await research("https://toolbox.example/", { fetcher, store, gateway: gw({}, seen) });
+    expect(r.draft?.brand_type).toBe("saas");
+    expect(r.review).toContain("categories_reset: Entertainment is not a saas category");
+    expect(r.draft?.categories).not.toContain("Entertainment");
+    expect(seen).toContain("categories");
+  });
+  it("tells the model that travel, games and entertainment are dtc", async () => {
+    const { loadPrompt } = await import("../src/llm/prompts.js");
+    for (const name of ["home-brand", "blocked-brand"]) expect(loadPrompt(name, { domain: "x.com", lang: "en" })).toMatch(/travel and tours.*games and entertainment/);
+  });
+});

@@ -46,7 +46,10 @@ export async function brandStep(link: string, fetcher: Fetcher = httpGet): Promi
   let host = r.domain;
   if (landingHost !== r.domain && landingHost.endsWith(`.${r.domain}`)) {
     const lp = await probe(landingHost, jar, fetcher).catch(() => null);
-    if (lp && lp.status < 400 && !unreadable(lp)) { p = lp; host = landingHost; notes.push(`host_subdomain: ${landingHost}`); }
+    // Chỉ dùng subdomain khi nó là cửa hàng hoặc có đủ chữ để đọc: app.mobilemonkey.com là khung app nhỏ (71 ký tự, HTML ngắn),
+    // không phải trang của brand (lần chạy lại 31/12/2026).
+    const usable = lp && lp.status < 400 && !unreadable(lp) && (lp.platform !== "other" || lp.text.length >= 500);
+    if (lp && usable) { p = lp; host = landingHost; notes.push(`host_subdomain: ${landingHost}`); }
     else jar = new CookieJar();
   }
   p ??= await probe(r.domain, jar, fetcher);

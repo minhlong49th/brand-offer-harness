@@ -46,6 +46,7 @@ Hai tài liệu đầu là bản chép từ claude.ai ngày 30/12/2026. Phần d
 - D. Luật vẫn không ra market hoặc brand_type thì một lượt model đọc chữ trang chủ (prompts/home-brand.md, bước `home_brand`). Domain đuôi nước ngoài market (.se, .pk...) không nhận market model đoán.
 - E. Trang chủ 3xx không có trang đích, hoặc khung JS gần như không có chữ, đi đường của trang bị chặn (kết quả tìm kiếm), ghi `home_blocked: ... page has no readable text`.
 - Mọi giá trị đoán ghi `market_guessed` hoặc `brand_type_guessed` và brand vào hàng duyệt.
+- Sau lần chạy lại 22 brand (31/12): subdomain chỉ được dùng khi là cửa hàng hoặc có từ 500 ký tự chữ (app.mobilemonkey.com quay về domain gốc); category cũ không thuộc nhóm brand_type mới thì chọn lại (`categories_reset`); prompt model coi du lịch, vé, game, giải trí là dtc theo nhóm category của coupon-aggregator; báo cáo không còn đếm dòng `host_subdomain` là lỗi domain.
 
 ### File xuất
 
