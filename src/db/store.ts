@@ -39,7 +39,8 @@ export interface Store {
   saveCandidates(runId: string, domain: string, cands: Candidate[], dropped: { c: Candidate; reason: string }[]): Promise<void>;
   saveVerifications(runId: string, domain: string, checks: CodeCheck[]): Promise<void>;
   queueBrowserJobs(runId: string, domain: string, codes: string[]): Promise<void>;
-  saveOffers(runId: string, domain: string, offers: ScoredOffer[], threshold: number): Promise<SavedOffers>;
+  /** keepMissing: không tắt offer cũ vắng mặt ở lần này (dùng khi trang chủ bị chặn). */
+  saveOffers(runId: string, domain: string, offers: ScoredOffer[], threshold: number, opts?: { keepMissing?: boolean }): Promise<SavedOffers>;
   /** Ghi vào threshold_history khi publish_threshold hoặc trọng số trong harness.yaml khác lần ghi trước. */
   noteScoring(threshold: number, scoring: Record<string, unknown>): Promise<boolean>;
 }
@@ -127,7 +128,7 @@ export function pgStore(db: Db): Store {
         if (cand) await db.insert(t.browserJobs).values({ candidateId: cand.id, domain, code });
       }
     },
-    async saveOffers(runId, domain, offers, threshold) {
+    async saveOffers(runId, domain, offers, threshold, opts = {}) {
       const now = new Date();
       const existing = await db.select().from(t.offers).where(eq(t.offers.domain, domain));
       const byKey = new Map(existing.map(r => [r.offerKey, r] as const));
@@ -174,7 +175,7 @@ export function pgStore(db: Db): Store {
         (published ? out.published : out.held).push(final);
       }
       for (const ex of existing) {
-        if (seen.has(ex.offerKey) || !ex.active) continue;
+        if (opts.keepMissing || seen.has(ex.offerKey) || !ex.active) continue;
         await db.update(t.offers).set({ active: false, published: false, updatedAt: now }).where(eq(t.offers.id, ex.id));
         if (ex.published) await db.insert(t.offerOutcomes).values({ offerId: ex.id, outcome: "gone", source: "gone_from_source" });
       }

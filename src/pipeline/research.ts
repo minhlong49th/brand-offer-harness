@@ -7,6 +7,8 @@ import { makeGateway, type CallSink, type Gateway, type LlmCallRecord, type LlmC
 import { get as httpGet } from "../net/http.js";
 import type { Candidate } from "../schema.js";
 import { aboutSource, writeAbout } from "./about.js";
+import { blockedBrandInfo } from "./blocked-brand.js";
+import { guessMarket } from "./decide.js";
 import { brandStep, type BrandDraft } from "./brand-step.js";
 import { pickCategories } from "./categories.js";
 import { extractOffers, type Dropped } from "./extract-offers.js";
@@ -23,6 +25,8 @@ export interface ResearchResult {
   llm: LlmCallRecord[];
   ctx?: LlmCtx;
   reusedOffers: boolean;
+  /** Trang chủ trả 400 trở lên: thông tin brand lấy từ kết quả tìm kiếm, không trích offer từ trang chặn. */
+  homeBlocked?: boolean;
 }
 
 export interface ResearchDeps { fetcher?: Fetcher; gateway?: Gateway; sink?: CallSink; runId?: string; store?: Store; driver?: BrowserDriver; search?: typeof search;
@@ -42,6 +46,20 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
   const { pages, ...d } = step.draft;
   const ctx: LlmCtx = { runId: deps.runId ?? `cli-${Date.now()}`, domain: d.domain, llmCalls: 0 };
   const review = [...d.notes];
+  const homeBlocked = d.home_status >= 400;
+  let blockedText = "";
+  if (homeBlocked) {
+    review.push(`home_blocked: HTTP ${d.home_status}, brand info taken from search results`);
+    const info = await blockedBrandInfo(d.domain, { ...(deps.search ? { search: deps.search } : {}), fetcher: deps.fetcher ?? httpGet });
+    review.push(...info.review);
+    blockedText = info.text;
+    if (info.name) { d.brand = info.name; d.evidence.brand = { url: `https://${d.domain}/`, quote: `search result title: ${info.name}`, source: "search" }; }
+    if (!d.market && info.text) {
+      const g = guessMarket({ lang: null, domain: d.domain, text: info.text });
+      if (g) { d.market = g.market; review.push(`market_guessed: ${g.market} (search results: ${g.reason})`); d.evidence.market = { url: `https://${d.domain}/`, quote: `guessed from search results: ${g.reason}` }; }
+    }
+    if (!d.brand_type && info.brandType) { d.brand_type = info.brandType; review.push(`brand_type_guessed: ${info.brandType} (search results)`); }
+  }
   const brand = d.brand ?? d.domain;
   const existing = await store.getBrand(d.domain);
   if (existing?.reviewed) {
@@ -55,18 +73,34 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
   let about: string | null = existing?.about ?? null;
   let categories: string[] = (existing?.categories ?? []).slice(0, 1);
   if (!existing) {
-    const ab = await writeAbout(brand, aboutSource(null, pages[0]!.text), gw, ctx).catch(e => ({ about: null, issues: [String(e)] }));
-    about = ab.about;
-    if (!about) review.push(`about_failed: ${ab.issues.join("; ")}`);
+    // Trang chủ bị chặn mà tìm kiếm không ra gì: không gọi model viết about từ chữ trống hay chữ của trang chặn.
+    const source = homeBlocked ? blockedText : aboutSource(null, pages[0]!.text);
+    if (source.trim()) {
+      const ab = await writeAbout(brand, source, gw, ctx).catch(e => ({ about: null, issues: [String(e)] }));
+      about = ab.about;
+      if (!about) review.push(`about_failed: ${ab.issues.join("; ")}`);
+    } else review.push("about_skipped: no source text");
     if (d.brand_type) categories = await pickCategories(d.brand_type, brand, about, [], gw, ctx).catch(() => []);
   }
   if (!categories.length) review.push("categories_missing");
 
-  const changed = await store.changedPages(d.domain, pages);
+  // Trang chặn không được lưu hash, để lần sau trang thật luôn được đọc lại.
+  const changed = homeBlocked ? [] : await store.changedPages(d.domain, pages);
   let candidates: Candidate[] = [];
   let dropped: Dropped[] = [];
   let reusedOffers = false;
-  if (!changed.length && cfg().skip_if_unchanged) {
+  if (homeBlocked) {
+    // Không có trang nào của brand để trích offer. Deal từ giá Shopify vẫn thử nếu meta.json cho biết đây là Shopify,
+    // vì products.json có thể không bị chặn như trang chủ. Mã của Long được thêm ở cuối hàm, site gợi ý ở runBrand.
+    if (cfg().price_deals.enabled && d.platform === "shopify") {
+      const pd = cfg().price_deals;
+      const got = await priceDeals(d.domain, deps.fetcher ?? httpGet, { maxCollections: pd.max_collections, collectionDeals: pd.collection_deals,
+        productDeals: pd.product_deals, minPercent: pd.min_percent, minAmount: pd.min_amount, navCollections: [],
+        sameCurrency: Boolean(d.presentment_currency && d.market && MARKET_CURRENCY[d.market] === d.presentment_currency.toUpperCase()) })
+        .catch(e => ({ candidates: [], review: [`price_deals_failed: ${String(e).slice(0, 120)}`] }));
+      candidates.push(...got.candidates); review.push(...got.review);
+    }
+  } else if (!changed.length && cfg().skip_if_unchanged) {
     candidates = await store.lastCandidates(d.domain);
     reusedOffers = true;
   } else {
@@ -91,5 +125,6 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
     }
   }
   candidates.push(...await store.exclusiveCodes(d.domain));
-  return { draft: { ...d, about, categories, existing: Boolean(existing) }, candidates, dropped, review, llm, ctx, reusedOffers };
+  return { draft: { ...d, about, categories, existing: Boolean(existing) }, candidates, dropped, review, llm, ctx, reusedOffers,
+    ...(homeBlocked ? { homeBlocked: true } : {}) };
 }

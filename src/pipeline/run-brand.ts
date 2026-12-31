@@ -109,12 +109,14 @@ export async function runBrand(link: string, deps: ResearchDeps = {}): Promise<B
   const brandReasons: string[] = [];
   if (!d.market) brandReasons.push("market_unknown");
   if (!d.brand_type) brandReasons.push("brand_type_unknown");
+  if (r.homeBlocked) brandReasons.push("home_blocked");
 
   try {
     const scored = [...published.map(o => ({ o, pub: true })), ...held.map(o => ({ o, pub: false }))]
       .map(({ o, pub }) => ({ ...o, published: pub, parts: meta.get(o)?.parts ?? {}, reviewReasons: meta.get(o)?.reasons ?? [] }));
     // Quyết định của Long trong NocoDB (approve hoặc reject) được áp ở đây, nên CSV xuất ra theo quyết định đó.
-    const saved = await store.saveOffers(r.ctx.runId, d.domain, scored, c.publish_threshold);
+    // Trang chủ bị chặn: không thấy offer trên site brand không có nghĩa là offer cũ đã hết, nên giữ offer cũ trong DB.
+    const saved = await store.saveOffers(r.ctx.runId, d.domain, scored, c.publish_threshold, { keepMissing: Boolean(r.homeBlocked) });
     published = saved.published.map(strip); held = saved.held.map(strip);
     if (saved.approved) review.push(`${saved.approved} offers kept as approved in review`);
     if (saved.rejected) review.push(`${saved.rejected} offers kept as rejected in review`);

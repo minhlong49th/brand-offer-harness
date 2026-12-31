@@ -12,6 +12,8 @@ export interface BrandDraft {
   platform: string;
   currency: string | null;
   presentment_currency: string | null;
+  /** HTTP status của trang chủ; từ 400 trở lên là trang bị chặn hoặc lỗi, không phải nội dung của store. */
+  home_status: number;
   market: string | null;
   brand_type: "dtc" | "saas" | null;
   brand: string | null;
@@ -40,10 +42,13 @@ export async function brandStep(link: string, fetcher: Fetcher = httpGet): Promi
   else if (m.reason.startsWith("guessed")) notes.push(`market_guessed: ${m.market} (${m.reason.slice(9)})`);
   const bt = decideBrandType(p);
   if (!bt) notes.push("brand_type_unknown");
-  const name = pickName(p);
-  const logo = await pickLogo(p, jar, fetcher);
+  // Trang chủ 400 trở lên (403 chặn bot, 429, 5xx): tên, logo và link trên đó là của trang chặn, nên không dùng và không đi
+  // tiếp vào các link đó. research() lấy thông tin brand từ kết quả tìm kiếm thay vào (Long, 31/12/2026).
+  const blocked = p.status >= 400;
+  const name = blocked ? null : pickName(p);
+  const logo = blocked ? { logo: null, note: "logo_skipped_home_blocked" } : await pickLogo(p, jar, fetcher);
   if (logo.note) notes.push(logo.note);
-  const pages = await collectPages(p, jar, fetcher);
+  const pages = blocked ? [] : await collectPages(p, jar, fetcher);
   if (pages.some(x => x.jsRendered)) notes.push("js_rendered_page");
   const evidence: BrandDraft["evidence"] = { market: { url: p.home, quote: m.reason } };
   if (name) evidence.brand = { url: name.url, quote: name.quote, source: name.source };
@@ -52,7 +57,7 @@ export async function brandStep(link: string, fetcher: Fetcher = httpGet): Promi
     ok: true,
     draft: {
       domain: r.domain, affiliate_link: link, platform: p.platform, currency: p.currency,
-      presentment_currency: p.presentmentCurrency, market: m.market, brand_type: bt,
+      presentment_currency: p.presentmentCurrency, home_status: p.status, market: m.market, brand_type: bt,
       brand: name?.value ?? null, logo: logo.logo?.value ?? null, evidence, notes, pages,
       nav_collections: navCollections(p.navHrefs),
     },
