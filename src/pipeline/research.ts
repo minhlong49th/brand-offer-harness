@@ -10,7 +10,7 @@ import { aboutSource, writeAbout } from "./about.js";
 import { blockedBrandInfo, guessBlockedBrand, guessHomeBrand } from "./blocked-brand.js";
 import { foreignCcTld, guessMarket } from "./decide.js";
 import { brandStep, type BrandDraft } from "./brand-step.js";
-import { pickCategories } from "./categories.js";
+import { allowedCategories, pickCategories } from "./categories.js";
 import { extractOffers, type Dropped } from "./extract-offers.js";
 import { priceDeals, wooPriceDeals } from "./price-deals.js";
 
@@ -105,6 +105,12 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
 
   let about: string | null = existing?.about ?? null;
   let categories: string[] = (existing?.categories ?? []).slice(0, 1);
+  // Category cũ không thuộc nhóm của brand_type hiện tại (brand đổi từ dtc sang saas hay ngược lại sau khi sửa nhận diện):
+  // bỏ để chọn lại. Lần chạy lại 31/12/2026: indiegala giữ "Entertainment" của dtc khi đã là saas, 5 dòng CSV bị từ chối.
+  if (d.brand_type && categories.length && !existing?.reviewed && !categories.every(c => allowedCategories(d.brand_type!).includes(c))) {
+    review.push(`categories_reset: ${categories.join(", ")} is not a ${d.brand_type} category`);
+    categories = [];
+  }
   // Brand mới, hoặc brand đã có mà about hay category còn trống (Long, 31/12/2026: lấy đủ thông tin brand nhất có thể).
   // Brand Long đã duyệt trong NocoDB thì giữ nguyên giá trị Long để.
   const fillAbout = !existing || (!existing.about && !existing.reviewed);
