@@ -14,6 +14,7 @@ export async function verifyWoo(ctx: VerifyCtx, codes: CodeToCheck[], cap?: numb
     ctx.fetcher(`${api}${path}`, { jar: ctx.jar, method, body: body === undefined ? undefined : JSON.stringify(body),
       contentType: "application/json", accept: "application/json", headers });
   let added = false;
+  let disabled = false;
   let outcome: VerifyOutcome;
   try {
     const first = await call("/cart");
@@ -35,7 +36,8 @@ export async function verifyWoo(ctx: VerifyCtx, codes: CodeToCheck[], cap?: numb
       if (res.status === 403 || res.status === 429) throw new BlockedError(`HTTP ${res.status}`);
       const body = await json(res);
       if (!res.ok) {
-        if (body.code === "woocommerce_rest_cart_coupon_disabled") return { checks: todo.map(y => ({ code: y.code!, result: "coupons_disabled" as const, method: "woo_store_api" as const })), brandStatus: "coupons_disabled" };
+        // Không return ở đây: giỏ đã có hàng, nên vẫn phải chạy bước dọn giỏ ở dưới.
+        if (body.code === "woocommerce_rest_cart_coupon_disabled") { disabled = true; break; }
         const msg = decode(String(body.message ?? ""));
         checks.push(body.code === "woocommerce_rest_cart_coupon_error"
           ? (x.first_order_only ? { code, result: "unverifiable", method: "woo_store_api", reason: "first_order_only", message: msg }
@@ -49,7 +51,9 @@ export async function verifyWoo(ctx: VerifyCtx, codes: CodeToCheck[], cap?: numb
         : { code, result: "unverifiable", method: "woo_store_api", reason: "checkout_only" });
       await call("/cart/remove-coupon", { code });
     }
-    outcome = { checks };
+    outcome = disabled
+      ? { checks: todo.map(y => ({ code: y.code!, result: "coupons_disabled" as const, method: "woo_store_api" as const })), brandStatus: "coupons_disabled" }
+      : { checks };
   } catch (e) {
     const blocked = e instanceof BlockedError ? e.message : undefined;
     const done = new Set(checks.map(x => x.code));

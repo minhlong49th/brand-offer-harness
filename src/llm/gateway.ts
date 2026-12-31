@@ -72,6 +72,8 @@ export async function withRateLimitRetry<T>(fn: () => Promise<T>, waits: number[
 export function makeGateway(opts: { model?: LanguageModel; modelName?: string; sink: CallSink; sleep?: (ms: number) => Promise<void> }): Gateway {
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>(r => setTimeout(r, ms)));
   const retry = <T>(fn: () => Promise<T>) => withRateLimitRetry(fn, cfg().llm.rate_limit_waits_s, sleep);
+  // Mỗi lượt gọi có hạn giờ riêng (tạo mới cho mỗi lần thử lại), để một lượt treo không giữ chỗ của brand mãi.
+  const timeout = (times = 1) => AbortSignal.timeout(cfg().llm.timeout_s * 1000 * times);
   const resolve = (kind: "small" | "agent" = "small"): { model: LanguageModel; name: string } => {
     if (opts.model) return { model: opts.model, name: opts.modelName ?? "injected" };
     const e = env();
@@ -88,7 +90,7 @@ export function makeGateway(opts: { model?: LanguageModel; modelName?: string; s
       ctx.llmCalls++;
       const prompt = input.slice(0, c.llm.max_input_chars);
       if (process.env.LLM_STRUCTURED_OUTPUTS === "true") {
-        const { object, usage } = await retry(() => generateObject({ model, schema, system, prompt, temperature: 0, seed: 7, maxRetries: 2 }));
+        const { object, usage } = await retry(() => generateObject({ model, schema, system, prompt, temperature: 0, seed: 7, maxRetries: 2, abortSignal: timeout() }));
         await opts.sink({ runId: ctx.runId, domain: ctx.domain, step, model: name, inputTokens: usage.inputTokens ?? 0,
           outputTokens: usage.outputTokens ?? 0, costUsd: price(usage.inputTokens ?? 0, usage.outputTokens ?? 0), ms: Date.now() - started });
         return schema.parse(object);
@@ -101,7 +103,7 @@ export function makeGateway(opts: { model?: LanguageModel; modelName?: string; s
       let messages: { role: "user" | "assistant"; content: string }[] = [{ role: "user", content: prompt }];
       try {
         for (let attempt = 0; attempt < 2; attempt++) {
-          const r = await retry(() => generateText({ model, system: sys, messages, temperature: 0, seed: 7, maxRetries: 2 }));
+          const r = await retry(() => generateText({ model, system: sys, messages, temperature: 0, seed: 7, maxRetries: 2, abortSignal: timeout() }));
           inTok += r.usage.inputTokens ?? 0; outTok += r.usage.outputTokens ?? 0;
           try {
             const parsed = schema.safeParse(parseJsonReply(r.text));
@@ -122,7 +124,7 @@ export function makeGateway(opts: { model?: LanguageModel; modelName?: string; s
       const { model, name } = resolve("agent");
       const started = Date.now();
       ctx.llmCalls++;
-      const r = await retry(() => generateText({ model, system: a.system, prompt: a.prompt, tools: a.tools, stopWhen: stepCountIs(a.maxSteps), temperature: 0, seed: 7, maxRetries: 2 }));
+      const r = await retry(() => generateText({ model, system: a.system, prompt: a.prompt, tools: a.tools, stopWhen: stepCountIs(a.maxSteps), temperature: 0, seed: 7, maxRetries: 2, abortSignal: timeout(3) }));
       const inputTokens = r.totalUsage.inputTokens ?? 0;
       const outputTokens = r.totalUsage.outputTokens ?? 0;
       await opts.sink({ runId: ctx.runId, domain: ctx.domain, step, model: name, inputTokens, outputTokens,

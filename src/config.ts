@@ -9,6 +9,8 @@ export const HarnessConfig = z.object({
   concurrency: z.number().int().min(1).max(32),
   per_domain_rps: z.number().positive().max(2),
   http_timeout_ms: z.number().int().min(1000),
+  /** Dung lượng tối đa của một response; trang lớn hơn bị dừng đọc, để một site không làm worker hết RAM. */
+  max_body_bytes: z.number().int().min(100_000).default(5_000_000),
   user_agent: z.string().min(3),
   min_offers: z.number().int().min(1),
   price_deals: z.object({ enabled: z.boolean(), max_collections: z.number().int().min(0).max(20),
@@ -31,7 +33,9 @@ export const HarnessConfig = z.object({
   skip_if_unchanged: z.boolean(),
   llm: z.object({ max_input_chars: z.number().int().min(1000), max_calls_per_brand: z.number().int().min(1),
     extract_passes: z.number().int().min(1).max(3).default(1),
-    rate_limit_waits_s: z.array(z.number().min(0).max(600)).max(6).default([15, 45, 90]) }),
+    rate_limit_waits_s: z.array(z.number().min(0).max(600)).max(6).default([15, 45, 90]),
+    /** Thời gian tối đa của một lượt gọi model (giây); agent tìm thêm được gấp ba. */
+    timeout_s: z.number().int().min(10).max(900).default(120) }),
   topup: z.object({
     mode: z.enum(["bounded", "long_prompt", "off"]),
     max_tool_calls: z.number().int().min(1),

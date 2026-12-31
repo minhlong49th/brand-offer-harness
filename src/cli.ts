@@ -43,8 +43,19 @@ async function main() {
       return;
     }
     case "run": {
-      if (!arg) throw new Error("usage: pnpm harness run <links.txt | gold>");
-      await runBatch(arg);
+      if (!arg) throw new Error("usage: pnpm harness run <links.txt | gold> [--resume <thư mục lô>]");
+      const i = process.argv.indexOf("--resume");
+      const resume = i > 0 ? process.argv[i + 1] : undefined;
+      if (i > 0 && !resume) throw new Error("--resume cần thư mục của lô, ví dụ /app/out/runs/2026-12-31T08-00-00-000Z");
+      await (resume ? runBatch(arg, resume) : runBatch(arg));
+      return;
+    }
+    case "export": {
+      // Lô bị dừng giữa chừng: ghi offers.csv, review.md, results.json từ các brand đã xong.
+      if (!arg) throw new Error("usage: pnpm harness export <thư mục lô>");
+      const { exportPartial } = await import("./run.js");
+      const r = exportPartial(arg);
+      log.info({ out: arg, brands: r.brands, rows: r.rows.length, csv_errors: r.errors.length }, "exported partial batch");
       return;
     }
     case "verify": {
@@ -161,7 +172,7 @@ async function main() {
       return;
     }
     default:
-      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> | verify <offers.csv> | report thresholds | analytics <report> [days] | api | worker | due | probe-blocks [dir] | eval <run dir> | compare-models [label,...] | mcp [--stdio]");
+      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> [--resume dir] | export <run dir> | verify <offers.csv> | report thresholds | analytics <report> [days] | api | worker | due | probe-blocks [dir] | eval <run dir> | compare-models [label,...] | mcp [--stdio]");
       process.exitCode = cmd ? 1 : 0;
   }
 }

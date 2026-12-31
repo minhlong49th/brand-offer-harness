@@ -29,8 +29,13 @@ export interface BrandRow {
 export interface Store {
   startRun(id: string, inputCount: number): Promise<void>;
   finishRun(id: string, status: "done" | "failed", costUsd: number): Promise<void>;
-  /** Trả các trang có sha256 khác lần trước (hoặc mới), và ghi sha256 mới. */
+  /** Trả các trang có sha256 khác lần trước (hoặc mới). Chỉ đọc: hash mới được ghi bằng savePageHashes. */
   changedPages(domain: string, pages: Page[]): Promise<Page[]>;
+  /**
+   * Ghi sha256 của các trang. Gọi sau khi đã trích offer và lưu ứng viên xong, để một lần trích lỗi (model 429, hết lượt gọi)
+   * không làm lần sau tưởng trang không đổi rồi dùng lại ứng viên rỗng.
+   */
+  savePageHashes(domain: string, pages: Page[]): Promise<void>;
   lastCandidates(domain: string): Promise<Candidate[]>;
   exclusiveCodes(domain: string): Promise<Candidate[]>;
   /** Brand đã chạy trước đó (đã có trong DB), hoặc null. */
@@ -65,12 +70,13 @@ export function pgStore(db: Db): Store {
     async changedPages(domain, pages) {
       const old = await db.select().from(t.pages).where(eq(t.pages.domain, domain));
       const byUrl = new Map(old.map(p => [p.url, p.sha256]));
-      const changed = pages.filter(p => byUrl.get(p.url) !== p.sha256);
+      return pages.filter(p => byUrl.get(p.url) !== p.sha256);
+    },
+    async savePageHashes(domain, pages) {
       for (const p of pages) {
         await db.insert(t.pages).values({ domain, url: p.url, kind: p.kind, sha256: p.sha256 })
           .onConflictDoUpdate({ target: t.pages.url, set: { sha256: p.sha256, kind: p.kind, fetchedAt: new Date() } });
       }
-      return changed;
     },
     async lastCandidates(domain) {
       const last = await db.select({ runId: t.candidates.runId }).from(t.candidates).where(eq(t.candidates.domain, domain))
@@ -199,11 +205,8 @@ export function memoryStore(seed: { exclusive?: Record<string, Candidate[]> } = 
   return {
     saved,
     async startRun() {}, async finishRun() {},
-    async changedPages(_d, pages) {
-      const ch = pages.filter(p => hashes.get(p.url) !== p.sha256);
-      for (const p of pages) hashes.set(p.url, p.sha256);
-      return ch;
-    },
+    async changedPages(_d, pages) { return pages.filter(p => hashes.get(p.url) !== p.sha256); },
+    async savePageHashes(_d, pages) { for (const p of pages) hashes.set(p.url, p.sha256); },
     async lastCandidates(d) { return last.get(d) ?? []; },
     async exclusiveCodes(d) { return seed.exclusive?.[d] ?? []; },
     async getBrand(d) { return (saved.brands as BrandRow[]).findLast(b => b.domain === d) ?? null; },

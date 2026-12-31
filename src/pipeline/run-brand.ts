@@ -29,6 +29,9 @@ export interface BrandResult {
   llmCalls: number;
 }
 
+/** Dòng review cho biết một nguồn offer lỗi ở lần này, nên vắng mặt không có nghĩa là offer đã hết. */
+const PARTIAL = /^(extract_failed|hints_failed|topup_failed|price_deals_failed|verify_failed|save_offers_failed)\b/;
+
 const strip = (o: Offer & { published?: boolean; parts?: unknown; reviewReasons?: unknown }): Offer => {
   const { published: _p, parts: _s, reviewReasons: _r, ...rest } = o;
   return rest;
@@ -116,7 +119,10 @@ export async function runBrand(link: string, deps: ResearchDeps = {}): Promise<B
       .map(({ o, pub }) => ({ ...o, published: pub, parts: meta.get(o)?.parts ?? {}, reviewReasons: meta.get(o)?.reasons ?? [] }));
     // Quyết định của Long trong NocoDB (approve hoặc reject) được áp ở đây, nên CSV xuất ra theo quyết định đó.
     // Trang chủ bị chặn: không thấy offer trên site brand không có nghĩa là offer cũ đã hết, nên giữ offer cũ trong DB.
-    const saved = await store.saveOffers(r.ctx.runId, d.domain, scored, c.publish_threshold, { keepMissing: Boolean(r.homeBlocked) });
+    // Không tắt offer cũ khi lần này thiếu dữ liệu: trang chủ bị chặn, trích offer lỗi, hoặc một nguồn khác lỗi giữa chừng.
+    // Tắt vì lỗi tạm thời làm mất offer đang dùng và ghi outcome "gone" sai vào báo cáo ngưỡng.
+    const partial = Boolean(r.homeBlocked || r.extractFailed) || review.some(l => PARTIAL.test(l));
+    const saved = await store.saveOffers(r.ctx.runId, d.domain, scored, c.publish_threshold, { keepMissing: partial });
     published = saved.published.map(strip); held = saved.held.map(strip);
     if (saved.approved) review.push(`${saved.approved} offers kept as approved in review`);
     if (saved.rejected) review.push(`${saved.rejected} offers kept as rejected in review`);
@@ -133,6 +139,8 @@ export async function runBrand(link: string, deps: ResearchDeps = {}): Promise<B
       source: "brand_site" as const, status: "brand_display" as const,
       evidence: { url: `https://${d.domain}/`, quote: x.offer.quote.slice(0, 400), fetched_at: new Date().toISOString() } } }));
     await store.saveCandidates(r.ctx.runId, d.domain, cands, droppedAsCands);
+    // Hash trang chỉ ghi khi đã trích offer và lưu ứng viên xong, để lần sau skip_if_unchanged dùng lại đúng ứng viên.
+    if (r.pagesToHash?.length) await store.savePageHashes(d.domain, r.pagesToHash);
     if (verified) await store.saveVerifications(r.ctx.runId, d.domain, verified.checks);
     if (verified?.agentJobs?.length) await store.queueBrowserJobs(r.ctx.runId, d.domain, verified.agentJobs);
   } catch (e) { review.push(`save_failed: ${String(e)}`); }

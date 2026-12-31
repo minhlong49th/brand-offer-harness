@@ -16,6 +16,7 @@ import { priceDeals, wooPriceDeals } from "./price-deals.js";
 
 const MARKET_CURRENCY: Record<string, string> = { US: "USD", UK: "GBP", CA: "CAD", AU: "AUD", DE: "EUR", EU: "EUR" };
 import type { Fetcher } from "./probe.js";
+import type { Page } from "./collect-pages.js";
 
 export interface ResearchResult {
   /** about_new, logo_new: brand đã có trong DB nhưng thiếu about hoặc logo, lần này mới có, nên vẫn xuất ra CSV. */
@@ -28,6 +29,10 @@ export interface ResearchResult {
   reusedOffers: boolean;
   /** Trang chủ trả 400 trở lên: thông tin brand lấy từ kết quả tìm kiếm, không trích offer từ trang chặn. */
   homeBlocked?: boolean;
+  /** Trích offer từ trang brand bị lỗi lần này (model 429, hết lượt gọi, JSON sai): offer cũ không được coi là đã hết. */
+  extractFailed?: boolean;
+  /** Trang cần ghi hash sau khi lưu ứng viên xong (runBrand gọi store.savePageHashes). Trống khi không trích lại. */
+  pagesToHash?: Page[];
 }
 
 export interface ResearchDeps { fetcher?: Fetcher; gateway?: Gateway; sink?: CallSink; runId?: string; store?: Store; driver?: BrowserDriver; search?: typeof search;
@@ -107,6 +112,8 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
   let candidates: Candidate[] = [];
   let dropped: Dropped[] = [];
   let reusedOffers = false;
+  let extractFailed = false;
+  let pagesToHash: ResearchResult["pagesToHash"];
   if (homeBlocked) {
     // Không có trang nào của brand để trích offer. Deal từ giá Shopify vẫn thử nếu meta.json cho biết đây là Shopify,
     // vì products.json có thể không bị chặn như trang chủ. Mã của Long được thêm ở cuối hàm, site gợi ý ở runBrand.
@@ -125,7 +132,8 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
     try {
       const ex = await extractOffers(pages, d.currency, gw, ctx, undefined, cfg().llm.extract_passes);
       candidates = ex.candidates; dropped = ex.dropped;
-    } catch (e) { review.push(`extract_failed: ${String(e)}`); }
+      pagesToHash = pages;
+    } catch (e) { review.push(`extract_failed: ${String(e)}`); extractFailed = true; }
     const pd = cfg().price_deals;
     const pdOpts = { maxCollections: pd.max_collections, collectionDeals: pd.collection_deals, productDeals: pd.product_deals,
       minPercent: pd.min_percent, minAmount: pd.min_amount };
@@ -145,5 +153,5 @@ export async function research(link: string, deps: ResearchDeps = {}): Promise<R
   candidates.push(...await store.exclusiveCodes(d.domain));
   return { draft: { ...d, about, categories, existing: Boolean(existing), ...(aboutNew ? { about_new: true } : {}), ...(logoNew ? { logo_new: true } : {}) },
     candidates, dropped, review, llm, ctx, reusedOffers,
-    ...(homeBlocked ? { homeBlocked: true } : {}) };
+    ...(homeBlocked ? { homeBlocked: true } : {}), ...(extractFailed ? { extractFailed: true } : {}), ...(pagesToHash ? { pagesToHash } : {}) };
 }
