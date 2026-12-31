@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -20,6 +20,10 @@ import type { ListStatus } from "./verify-list/verify.js";
 
 const text = (v: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(v, null, 2) }] });
 const fail = (msg: string) => ({ content: [{ type: "text" as const, text: msg }], isError: true });
+
+/** File của một run mà get_run_file trả nội dung; cùng danh sách với API (src/api.ts). */
+const RUN_FILES = ["offers.csv", "results.json", "review.md", "report.md", "report.json"] as const;
+const MAX_RUN_FILE_BYTES = 3_000_000;
 
 /** Số link đã nhận qua MCP từ đầu ngày (UTC). */
 async function linksToday(db: Db): Promise<number> {
@@ -45,7 +49,8 @@ function recordsToCsv(rows: Record<string, unknown>[]): string {
 }
 
 /**
- * MCP server mỏng (C11): đưa link vào cùng hàng đợi và đọc trạng thái từ cùng DB. Không có tool nào đổi cấu hình,
+ * MCP server mỏng (C11): đưa link vào cùng hàng đợi và đọc trạng thái từ cùng DB. get_run_file chỉ đọc file kết quả của run.
+ * Không có tool nào đổi cấu hình,
  * sửa exclusive_codes, duyệt offer hay import vào coupon-aggregator.
  */
 type VerifyFn = typeof import("./verify-list/index.js").verifyText;
@@ -93,6 +98,17 @@ export function makeMcpServer(d: { db: Db; queue: Queue<BrandJob>; publicUrl?: s
       const files = ["offers.csv", "review.md", "report.md"].filter(f => existsSync(`${dir}/${f}`));
       if (!files.length) return fail("no files yet: the run may still be running");
       return text(files.map(f => d.publicUrl ? `${d.publicUrl.replace(/\/$/, "")}/runs/${run_id}/files/${f}` : resolve(dir, f)));
+    });
+  server.registerTool("get_run_file", {
+    description: `Text of one output file of a finished run (${RUN_FILES.join(", ")}), for scripts that call MCP directly `
+      + `instead of downloading through the API. Files can be large (offers.csv of 50 brands is tens of KB), so do not pass them through a model. `
+      + `At most ${MAX_RUN_FILE_BYTES / 1_000_000} MB.`,
+    inputSchema: { run_id: z.string().regex(/^[\w-]+$/), name: z.enum(RUN_FILES) }, annotations: { readOnlyHint: true } }, async ({ run_id, name }) => {
+      const file = `${cfg().queue.out_dir}/${run_id}/${name}`;
+      if (!existsSync(file)) return fail("file not found: the run may still be running, or the name is wrong");
+      const size = statSync(file).size;
+      if (size > MAX_RUN_FILE_BYTES) return fail(`${name} is ${size} bytes, over the ${MAX_RUN_FILE_BYTES} byte limit; download it with export and the API`);
+      return { content: [{ type: "text" as const, text: readFileSync(file, "utf8") }] };
     });
   server.registerTool("analytics", {
     description: "Read-only reports across runs stored in Postgres (runs started with HARNESS_NO_DB=1 are not included). Reports: "
