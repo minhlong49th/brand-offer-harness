@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { cfg } from "./config.js";
 import { toCsv, toRows } from "./export/csv.js";
 import { toReviewMd } from "./export/review.js";
@@ -31,6 +31,27 @@ export function writeOutputs(results: BrandResult[], outDir: string) {
   return { rows, errors, report: report.summary };
 }
 
+export const PARTIAL_FILE = "results.partial.jsonl";
+
+/** Kết quả đã ghi dần của một lô (mỗi dòng một brand). Dòng hỏng ở cuối (tiến trình bị dừng giữa lúc ghi) bị bỏ qua. */
+export function readPartial(outDir: string): BrandResult[] {
+  const f = `${outDir}/${PARTIAL_FILE}`;
+  if (!existsSync(f)) return [];
+  const out: BrandResult[] = [];
+  for (const line of readFileSync(f, "utf8").split("\n")) {
+    if (!line.trim()) continue;
+    try { out.push(JSON.parse(line) as BrandResult); } catch { /* dòng ghi dở */ }
+  }
+  return out;
+}
+
+/** Ghi offers.csv, review.md, results.json từ results.partial.jsonl, cho lô bị dừng giữa chừng (deploy lại, hết RAM). */
+export function exportPartial(outDir: string) {
+  const results = readPartial(outDir);
+  if (!results.length) throw new Error(`no ${PARTIAL_FILE} with results in ${outDir}`);
+  return { brands: results.length, ...writeOutputs(results, outDir) };
+}
+
 async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let i = 0;
@@ -47,7 +68,14 @@ export function outRoot(): string {
 }
 
 export async function runBatch(src: string, outDir = `${outRoot()}/runs/${new Date().toISOString().replace(/[:.]/g, "-")}`) {
-  const links = readLinks(src);
+  const all = readLinks(src);
+  // Mỗi brand xong được ghi ngay vào results.partial.jsonl, để lô bị dừng (deploy lại, container khởi động lại) không mất gì.
+  // Chạy lại với --resume <thư mục lô> thì bỏ qua link đã xong và ghép kết quả cũ vào file cuối.
+  mkdirSync(outDir, { recursive: true });
+  const before = readPartial(outDir);
+  const doneLinks = new Set(before.map(r => r.link));
+  const links = all.filter(l => !doneLinks.has(l));
+  if (before.length) log.info({ out: outDir, done: before.length, left: links.length }, "resuming batch");
   const runId = `run-${Date.now()}`;
   const driver = cfg().verify.enabled && cfg().verify.playwright_fallback ? lazyDriver() : undefined;
   const pg = process.env.DATABASE_URL && process.env.HARNESS_NO_DB !== "1" ? openPgStore(process.env.DATABASE_URL) : null;
@@ -58,11 +86,16 @@ export async function runBatch(src: string, outDir = `${outRoot()}/runs/${new Da
   // Không có Postgres thì vẫn giữ số token của từng lần gọi model, để đo chi phí khi .env chưa có giá token.
   const calls: LlmCallRecord[] = [];
   const sink = pg?.sink ?? memorySink(calls);
-  const results: BrandResult[] = await pool(links, cfg().concurrency, async l => {
-    const r = await runBrand(l, { store, runId, sink, ...(driver ? { driver } : {}) });
+  const fresh: BrandResult[] = await pool(links, cfg().concurrency, async l => {
+    let r: BrandResult;
+    // Một brand ném lỗi không được làm hỏng cả lô.
+    try { r = await runBrand(l, { store, runId, sink, ...(driver ? { driver } : {}) }); }
+    catch (e) { r = { link: l, brand: null, published: [], held: [], review: [`error: ${String(e).slice(0, 300)}`], costUsd: 0, llmCalls: 0 }; }
+    appendFileSync(`${outDir}/${PARTIAL_FILE}`, JSON.stringify(r) + "\n");
     log.info({ link: l, published: r.published.length, review: r.review.length, cost: r.costUsd }, "brand done");
     return r;
   });
+  const results = [...before, ...fresh];
   const { rows, errors, report } = writeOutputs(results, outDir);
   const cost = results.reduce((a, r) => a + r.costUsd, 0);
   await store.finishRun(runId, "done", cost);
@@ -77,9 +110,9 @@ export async function runBatch(src: string, outDir = `${outRoot()}/runs/${new Da
     }
     writeFileSync(`${outDir}/llm_calls.json`, JSON.stringify(calls, null, 2));
   }
-  const summary = { brands: links.length, rows: rows.length, csv_errors: errors.length, topup_mode: cfg().topup.mode, ...(tokens ? { tokens_by_step: tokens } : {}),
+  const summary = { brands: results.length, rows: rows.length, csv_errors: errors.length, topup_mode: cfg().topup.mode, ...(tokens ? { tokens_by_step: tokens } : {}),
     brands_with_3_offers: results.filter(r => r.published.length >= cfg().min_offers).length,
-    avg_cost_usd_per_brand: links.length ? +(cost / links.length).toFixed(5) : 0, out: outDir, report };
+    avg_cost_usd_per_brand: results.length ? +(cost / results.length).toFixed(5) : 0, out: outDir, report };
   console.log(JSON.stringify(summary, null, 2));
   return summary;
 }

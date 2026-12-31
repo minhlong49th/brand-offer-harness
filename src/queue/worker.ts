@@ -7,7 +7,9 @@ import type { Store } from "../db/store.js";
 import type { Db } from "../db/store.js";
 import { runBrand as realRunBrand, type BrandResult } from "../pipeline/run-brand.js";
 import type { ResearchDeps } from "../pipeline/research.js";
-import { BRAND_QUEUE, finalizeIfDone, lockKey, markDone, markFailed, markRunning, type BrandJob } from "./runs.js";
+import { and, eq, inArray, lt } from "drizzle-orm";
+import * as t from "../db/schema.js";
+import { BRAND_QUEUE, finalizeIfDone, jobId, lockKey, markDone, markFailed, markRunning, type BrandJob } from "./runs.js";
 
 const safeDecode = (v: string) => { try { return decodeURIComponent(v); } catch { return v; } };
 
@@ -64,7 +66,36 @@ export function slots(n: number) {
 export interface WorkerDeps {
   db: Db; store: Store; sink?: CallSink; driver?: BrowserDriver;
   runBrand?: (link: string, deps: ResearchDeps) => Promise<BrandResult>;
-  workerOpts?: { stalledInterval?: number; lockDuration?: number; backoffMs?: number };
+  workerOpts?: { stalledInterval?: number; lockDuration?: number; backoffMs?: number; sweepMs?: number };
+}
+
+/**
+ * Job không còn được thử lại: hết số lần thử, hoặc BullMQ bỏ job vì stalled quá maxStalledCount (khi đó attemptsMade
+ * có thể còn nhỏ hơn attempts, và nếu không ghi failed thì run_item kẹt ở running, run không bao giờ xuất file).
+ */
+export function isFinalFailure(job: Pick<Job, "attemptsMade" | "opts">, err: unknown): boolean {
+  if (job.attemptsMade >= (job.opts.attempts ?? 1)) return true;
+  return /stalled more than allowable limit/i.test(String((err as { message?: unknown })?.message ?? err));
+}
+
+/**
+ * Job bị BullMQ bỏ vì stalled quá maxStalledCount được chuyển sang failed bằng script trong Redis, không qua sự kiện "failed"
+ * của worker, nên run_item kẹt ở running và run không bao giờ xuất file. Quét định kỳ: dòng queued hay running của run đã bắt
+ * đầu hơn minAgeMs mà job tương ứng đã failed, completed hoặc không còn trong hàng thì ghi failed và chốt run.
+ */
+export async function sweepStuck(db: Db, q: Pick<Queue<BrandJob>, "getJobState">, now = Date.now(), minAgeMs = 15 * 60_000): Promise<number> {
+  const rows = await db.select({ runId: t.runItems.runId, link: t.runItems.link }).from(t.runItems)
+    .innerJoin(t.runs, eq(t.runs.id, t.runItems.runId))
+    .where(and(eq(t.runs.status, "running"), inArray(t.runItems.status, ["queued", "running"]), lt(t.runs.startedAt, new Date(now - minAgeMs))));
+  const runIds = new Set<string>();
+  for (const r of rows) {
+    const state = await q.getJobState(jobId(r.runId, r.link));
+    if (state !== "failed" && state !== "completed" && state !== "unknown") continue;
+    await markFailed(db, r, state === "failed" ? "job failed in the queue (stalled or killed)" : `job ${state} in the queue but its result was not saved`);
+    runIds.add(r.runId);
+  }
+  for (const id of runIds) await finalizeIfDone(db, id);
+  return rows.length ? runIds.size : 0;
 }
 
 /**
@@ -99,12 +130,24 @@ export function startBrandWorker(connection: ConnectionOptions, d: WorkerDeps) {
     connection, concurrency: c.queue.brand_concurrency,
     stalledInterval: d.workerOpts?.stalledInterval ?? 30_000, lockDuration: d.workerOpts?.lockDuration ?? 120_000, maxStalledCount: 2,
   });
+  // Quét job kẹt mỗi 5 phút (sweepStuck); dừng khi worker đóng.
+  const sweepQueue = brandQueue(connection);
+  const sweep = setInterval(() => {
+    sweepStuck(d.db, sweepQueue).catch(e => log.error({ e: String(e).slice(0, 200) }, "sweep failed"));
+  }, d.workerOpts?.sweepMs ?? 5 * 60_000);
+  sweep.unref();
+  worker.on("closing", () => { clearInterval(sweep); void sweepQueue.close().catch(() => undefined); });
   worker.on("completed", async job => { await finalizeIfDone(d.db, job.data.runId).catch(e => log.error({ e: String(e) }, "finalize failed")); });
   worker.on("failed", async (job, err) => {
     if (!job) return;
-    if (job.attemptsMade >= (job.opts.attempts ?? 1)) {
-      await markFailed(d.db, job.data, String(err));
-      await finalizeIfDone(d.db, job.data.runId).catch(() => undefined);
+    try {
+      if (isFinalFailure(job, err)) {
+        await markFailed(d.db, job.data, String(err));
+        await finalizeIfDone(d.db, job.data.runId);
+      }
+    } catch (e) {
+      // Handler async không được ném lỗi: unhandledRejection làm cả worker thoát (cli.ts).
+      log.error({ link: job.data.link, e: String(e).slice(0, 200) }, "could not record failed job");
     }
     log.warn({ link: job.data.link, attempt: job.attemptsMade, err: String(err).slice(0, 200) }, "brand job failed");
   });

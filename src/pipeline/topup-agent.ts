@@ -39,6 +39,9 @@ const hostIs = (h: string, d: string) => h === d || h.endsWith(`.${d}`);
 export function allowedForTopup(url: string, domain: string, mode: "bounded" | "long_prompt" = "bounded"): boolean {
   let u: URL;
   try { u = new URL(url); assertAllowed(u); } catch (e) { if (e instanceof NotAllowedError || e instanceof TypeError) return false; throw e; }
+  // Agent đọc chữ của trang lạ, nên một trang có thể bảo nó đọc http://<service nội bộ>. Chỉ cho https và cổng mặc định;
+  // IP thật sau khi phân giải DNS còn được kiểm ở net/http.ts.
+  if (u.protocol !== "https:" || (u.port && u.port !== "443") || u.username || u.password) return false;
   const host = u.hostname.toLowerCase();
   const bare = domain.replace(/^www\./, "");
   if (hostIs(host, bare)) return true;

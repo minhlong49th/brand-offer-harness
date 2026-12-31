@@ -66,6 +66,11 @@ async function checkDeal(o: ListedOffer, fetcher: Fetcher, platform: string | nu
   if (!target) return { status: "error", detail: "no target_url or domain" };
   let url: URL;
   try { url = new URL(target); } catch { return { status: "error", detail: "target_url is not a valid URL" }; }
+  // Danh sách có thể đến từ MCP (agent), nên chỉ đọc trang trên chính domain của store, bằng https.
+  const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  const dom = (o.domain ?? "").toLowerCase().replace(/^www\./, "");
+  if (url.protocol !== "https:" || !dom || (host !== dom && !host.endsWith(`.${dom}`)))
+    return { status: "error", detail: "target_url is not an https page on the store's domain" };
   let res: Response;
   try { res = await fetcher(url.href, { accept: "text/html" }); }
   catch (e) { return { status: "error", detail: `could not load the page: ${String(e).slice(0, 120)}` }; }

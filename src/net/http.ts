@@ -2,7 +2,8 @@ import Bottleneck from "bottleneck";
 import { CookieJar } from "tough-cookie";
 import { cfg } from "../config.js";
 import { log } from "../log.js";
-import { assertAllowed } from "./allow.js";
+import { lookup as dnsLookup } from "node:dns/promises";
+import { assertAllowed, assertPublicHost, type Lookup } from "./allow.js";
 
 export { CookieJar };
 
@@ -28,9 +29,40 @@ export interface GetOptions {
   /** Số bước redirect tối đa được đi theo; 0 thì trả về ngay response 3xx để tự đọc Location. */
   maxRedirects?: number;
   fetchImpl?: typeof fetch; // cho test
+  /** Phân giải DNS để kiểm IP thật; mặc định dùng DNS của máy, tắt khi test truyền fetchImpl mà không truyền lookup. */
+  lookup?: Lookup | null;
 }
 
+const systemLookup: Lookup = async host => (await dnsLookup(host, { all: true, verbatim: true })).map(a => a.address);
+
 export class TooManyRedirectsError extends Error {}
+export class BodyTooLargeError extends Error {}
+
+const NULL_BODY = new Set([101, 103, 204, 205, 304]);
+
+/**
+ * Bọc body để đọc quá max byte thì báo lỗi thay vì giữ hết trong RAM. Content-Length lớn hơn giới hạn thì dừng ngay.
+ * Giữ status, header và url của response gốc (probe đọc res.url sau redirect).
+ */
+export function capBody(res: Response, url: string, max: number): Response {
+  if (!res.body || NULL_BODY.has(res.status)) return res;
+  const len = Number(res.headers.get("content-length") ?? NaN);
+  if (Number.isFinite(len) && len > max) {
+    void res.body.cancel().catch(() => undefined);
+    throw new BodyTooLargeError(`Response larger than ${max} bytes (${len}): ${url}`);
+  }
+  let seen = 0;
+  const limited = res.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, ctl) {
+      seen += chunk.byteLength;
+      if (seen > max) ctl.error(new BodyTooLargeError(`Response larger than ${max} bytes: ${url}`));
+      else ctl.enqueue(chunk);
+    },
+  }));
+  const out = new Response(limited, { status: res.status, statusText: res.statusText, headers: res.headers });
+  Object.defineProperty(out, "url", { value: res.url || url });
+  return out;
+}
 
 async function once(u: URL, opts: GetOptions, method: string, body: string | undefined): Promise<Response> {
   const c = cfg();
@@ -49,7 +81,7 @@ async function once(u: URL, opts: GetOptions, method: string, body: string | und
       for (const sc of res.headers.getSetCookie?.() ?? []) await opts.jar.setCookie(sc, u.href).catch(() => undefined);
     }
     log.info({ url: u.href, method, status: res.status, ms: Date.now() - started }, "http");
-    return res;
+    return capBody(res, u.href, c.max_body_bytes);
   });
 }
 
@@ -62,8 +94,10 @@ export async function get(url: string, opts: GetOptions = {}): Promise<Response>
   let method = opts.method ?? "GET";
   let body = opts.body;
   const maxHops = opts.maxRedirects ?? MAX_REDIRECTS;
+  const lookup = opts.lookup !== undefined ? opts.lookup : opts.fetchImpl ? null : systemLookup;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     assertAllowed(u);
+    if (lookup) await assertPublicHost(u, lookup);
     const res = await once(u, opts, method, body);
     const loc = res.headers.get("location");
     if (res.status >= 300 && res.status < 400 && loc && hop >= maxHops) return res;
