@@ -14,6 +14,9 @@ Run đã có sẵn của harness, ví dụ run `reuse` dùng lại dữ liệu d
 `python ~/.hermes/scripts/affiliate_pipeline.py --adopt-run <run_id> ...`. Khi còn run trong hàng, bước 3 nhận run đó thay cho
 chọn brand mới, chỉ lấy brand có `Harness Status` còn trống, và tick sau gửi đi như bước 2.
 
+Khi worker production tự dùng lại brand dev (bảng `dev_reuse`), lô thường không cần `--adopt-run`: brand nào trong kết quả có dòng
+review "reused from dev database" thì Harness Note cũng ghi "(dùng lại từ dev)".
+
 Script không bao giờ đọc ba cột `Link Login`, `User`, `Pass`, và chỉ ghi vào 4 cột `Harness Status`, `Harness Run`,
 `Harness Updated`, `Harness Note`. Chuyện lạ ghi vào `~/.hermes/pipeline/anomalies.jsonl`.
 
