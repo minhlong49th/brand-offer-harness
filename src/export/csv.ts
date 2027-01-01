@@ -10,8 +10,9 @@ const LABEL: Record<Offer["discount_type"], string> = {
 
 export interface BrandOut {
   brand: string; market: string; brand_type: string; categories: string[]; domain: string;
-  affiliate_link: string; logo: string | null; about: string | null; existing?: boolean;
-  /** Brand đã có nhưng lần này mới có about hoặc logo: vẫn xuất, vì coupon-aggregator chưa có giá trị đó. */
+  affiliate_link: string; logo: string | null; about: string | null;
+  /** Brand đã có trong DB của harness (đã chạy trước đó). Chỉ để báo cáo: không còn làm trống logo/about trong CSV. */
+  existing?: boolean;
   aboutNew?: boolean; logoNew?: boolean;
   /** Trang chủ sau redirect; dùng làm target_url cho dòng code. */
   home?: string;
@@ -38,7 +39,9 @@ const cell = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` :
 
 /**
  * Dòng CSV theo importer của coupon-aggregator (18 cột). logo chỉ ở dòng đầu của brand, about chỉ ở dòng đầu của
- * brand + market; brand đã có trong DB thì để trống cả hai. Luật target_url của Long (28/12/2026): chỉ điền khi có
+ * brand + market, luôn điền kể cả brand harness đã chạy trước đó: "đã có trong DB của harness" không có nghĩa là đã có
+ * trong coupon-aggregator (lô Hermes 01/01/2027: 49/49 brand trống logo/about vì lý do này). Importer của coupon-aggregator
+ * chỉ điền logo khi brand chưa có logo và about khi store chưa có about, nên gửi lại không ghi đè giá trị Long đã sửa. Luật target_url của Long (28/12/2026): chỉ điền khi có
  * tham số theo dõi lấy từ affiliate link và trang không phải trang chủ; dòng code để trống.
  */
 export function toRows(items: { brand: BrandOut; offers: Offer[] }[]): { rows: Row[]; errors: { row: number; issues: string[] }[] } {
@@ -52,7 +55,7 @@ export function toRows(items: { brand: BrandOut; offers: Offer[] }[]): { rows: R
       const storeKey = `${b.domain}|${b.market}`; const firstStore = !seenStore.has(storeKey); seenStore.add(storeKey);
       rows.push({
         brand: b.brand, market: b.market, brand_type: b.brand_type, categories: b.categories.slice(0, 1).join("|"), domain: b.domain,
-        affiliate_link: b.affiliate_link, logo: firstBrand && (!b.existing || b.logoNew) ? b.logo ?? "" : "", about: firstStore && (!b.existing || b.aboutNew) ? b.about ?? "" : "",
+        affiliate_link: b.affiliate_link, logo: firstBrand ? b.logo ?? "" : "", about: firstStore ? b.about ?? "" : "",
         kind: o.kind, code: o.kind === "code" ? o.code ?? "" : "", target_url: target,
         discount_type: LABEL[o.discount_type], value: o.value === null ? "" : String(o.value),
         min_order: o.min_order === null ? "" : String(o.min_order), product: clipProduct(o.product) ?? "", title: o.title, ends: o.ends ?? "",

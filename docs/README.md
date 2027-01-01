@@ -36,6 +36,8 @@ Hai tài liệu đầu là bản chép từ claude.ai ngày 30/12/2026. Phần d
 
 - Cũng từ 31/12, brand đã có trong DB mà about hoặc category còn trống được viết about và chọn category ở lần chạy sau (trừ brand Long đã duyệt). About hoặc logo mới có như vậy vẫn được xuất ra CSV dù brand không mới.
 
+- 01/01/2027: CSV luôn có logo ở dòng đầu mỗi brand và about ở dòng đầu mỗi brand + market, kể cả brand harness đã chạy trước đó. Trước đây "brand đã có trong DB của harness" làm trống cả hai, nên lô Hermes 50 brand chỉ còn 1 logo và 2 about dù results.json có đủ. Importer của coupon-aggregator chỉ điền logo khi brand chưa có logo và about khi store chưa có about, nên không ghi đè giá trị đã sửa.
+
 - 31/12 (Long chọn): tên, brand_type và market của brand bị chặn do model đọc kết quả tìm kiếm (1 lượt gọi, prompts/blocked-brand.md). Tên phải khớp domain, không thì bỏ (lô 7 lấy nhầm tiêu đề trang chủ getillustrations.com). SaaS có kết quả tiếng Anh mà không rõ market thì đoán US. Model lỗi thì quay về luật cũ, ghi `blocked_guess_failed`. Mọi giá trị đoán vào hàng duyệt.
 
 ### Nhận diện market và brand_type (31/12, sau lô 7 và 8, Long chọn "Sửa cả 5")
