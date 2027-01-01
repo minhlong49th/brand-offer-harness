@@ -61,6 +61,7 @@ Hai tài liệu đầu là bản chép từ claude.ai ngày 30/12/2026. Phần d
 - `pnpm harness verify <offers.csv>` (28/12) kiểm danh sách offer có sẵn: thử mã trong giỏ, mở lại trang của deal. MCP có `verify_offers` và `get_verify`.
 - `pnpm -s harness analytics <sources|runs|llm_cost|short_brands|review_reasons|outcomes|thresholds> [days]` in cùng báo cáo đó trong terminal worker.
 - MCP thêm (30/12) `analytics` (báo cáo cố định qua nhiều lần chạy), `describe_tables`, và `sql_query` khi có `DATABASE_URL_RO`.
+- MCP thêm (01/01/2027) `cleanup_temp`, và lệnh `pnpm -s harness cleanup [--dry-run] [--hours 24] [--include tmp,partials,logs]` cho terminal worker: xóa thư mục tạm Chromium/Playwright còn sót trong thư mục tạm của container, `results.partial.jsonl` của lô đã xong (results.json có đủ dữ liệu), và log `*.log` trong `/app/out/logs` khi chọn `logs`. Chỉ xóa thứ không đổi trong `older_than_hours` giờ (mặc định 24, tối thiểu 1). Không nhận đường dẫn, không xóa kết quả run, verify, file link, config, .env hay Postgres; dung lượng các thư mục kết quả chỉ được báo trong `not_touched`. Mỗi container có thư mục tạm riêng, nên tool MCP chỉ dọn container mcp.
 
 ### Chạy trên VPS
 

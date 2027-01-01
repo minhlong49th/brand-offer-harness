@@ -31,7 +31,7 @@ describe("MCP server", () => {
     const { added, q } = fakeQueue();
     const c = await connect(db as never, q);
     const tools = (await c.listTools()).tools.map(x => x.name).sort();
-    expect(tools).toEqual(["analytics", "describe_tables", "export", "get_brand", "get_run", "get_run_file", "get_verify", "list_review", "research_brand", "run_batch", "verify_offers"]);
+    expect(tools).toEqual(["analytics", "cleanup_temp", "describe_tables", "export", "get_brand", "get_run", "get_run_file", "get_verify", "list_review", "research_brand", "run_batch", "verify_offers"]);
 
     const r = body(await c.callTool({ name: "research_brand", arguments: { link: "https://a.com/?sca_ref=1" } }));
     expect(added).toEqual(["https://a.com/?sca_ref=1"]);
