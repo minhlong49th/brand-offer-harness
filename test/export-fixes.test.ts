@@ -54,6 +54,22 @@ describe("csv target_url", () => {
   });
 });
 
+describe("csv logo and about", () => {
+  const offer = (o: Partial<Offer>): Offer => ({ kind: "deal", code: null, discount_type: "percent", value: 20, min_order: null,
+    product: null, title: "20% Off Sitewide", ends: null, exclusive: false, target_url: null, first_order_only: false, ...o } as Offer);
+  const brand = (market: string, existing: boolean) => ({ brand: "JenniBag", market, brand_type: "dtc", categories: ["Bags & Accessories"],
+    domain: "jennibag.com", affiliate_link: "https://jennibag.com?sca_ref=1.abc", logo: "https://jennibag.com/logo.png",
+    about: `JenniBag about ${market}`, existing });
+  it("fills logo on the first row per brand and about on the first row per brand + market, also for brands seen before", () => {
+    const { rows } = toRows([
+      { brand: brand("US", true), offers: [offer({}), offer({ title: "Free Shipping", discount_type: "free_shipping", value: null })] },
+      { brand: brand("UK", true), offers: [offer({})] },
+    ]);
+    expect(rows.map(r => r.logo)).toEqual(["https://jennibag.com/logo.png", "", ""]);
+    expect(rows.map(r => r.about)).toEqual(["JenniBag about US", "", "JenniBag about UK"]);
+  });
+});
+
 describe("logo candidates", () => {
   it("finds a header logo image", () => {
     const $ = cheerio.load(`<html><head><link rel="icon" href="/favicon.ico"></head><body><header><a class="header__heading-link">
