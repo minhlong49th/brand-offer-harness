@@ -3,7 +3,7 @@
  * Không in mật khẩu. Mã thoát cho biết loại lỗi, để xem được cả khi không đọc được log:
  *   0 xong · 10 thiếu DATABASE_URL · 11 không tìm thấy host · 12 bị từ chối kết nối
  *   13 sai user hoặc mật khẩu · 14 database không tồn tại · 15 hết thời gian chờ
- *   16 lỗi SQL trong migration · 17 DATABASE_URL sai định dạng · 1 lỗi khác
+ *   16 lỗi SQL trong migration · 17 DATABASE_URL sai định dạng · 18 DATABASE_URL khác HARNESS_DB_NAME · 1 lỗi khác
  */
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -41,6 +41,9 @@ async function main(): Promise<number> {
   if (!raw) { console.error(`[migrate] ${d.text}`); return 10; }
   if (!d.ok) { console.error(`[migrate] ${d.text}`); return 17; }
   console.log(`[migrate] kết nối ${d.text}`);
+  const want = process.env.HARNESS_DB_NAME;
+  const dbName = decodeURIComponent(new URL(raw).pathname.replace(/^\//, ""));
+  if (want && dbName !== want) { console.error(`[migrate] DATABASE_URL trỏ tới database "${dbName}" nhưng HARNESS_DB_NAME là "${want}"; không chạy migration`); return 18; }
   let last = 1;
   for (let attempt = 1; attempt <= 5; attempt++) {
     const sql = postgres(raw, { max: 1, connect_timeout: 10, onnotice: () => {} });

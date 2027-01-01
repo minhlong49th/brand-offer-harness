@@ -10,6 +10,10 @@
 3. Nếu không có lô nào: chọn tối đa 50 brand approved chưa chạy (`Note` trống, có `Link affiliate`, `Harness Status` trống)
    và gọi `run_batch`. Hết brand mới thì chạy lại brand `Lỗi` một lần.
 
+Run đã có sẵn của harness, ví dụ run `reuse` dùng lại dữ liệu dev (`docs/moi-truong-dev-prod.md`), được xếp hàng bằng
+`python ~/.hermes/scripts/affiliate_pipeline.py --adopt-run <run_id> ...`. Khi còn run trong hàng, bước 3 nhận run đó thay cho
+chọn brand mới, chỉ lấy brand có `Harness Status` còn trống, và tick sau gửi đi như bước 2.
+
 Script không bao giờ đọc ba cột `Link Login`, `User`, `Pass`, và chỉ ghi vào 4 cột `Harness Status`, `Harness Run`,
 `Harness Updated`, `Harness Note`. Chuyện lạ ghi vào `~/.hermes/pipeline/anomalies.jsonl`.
 

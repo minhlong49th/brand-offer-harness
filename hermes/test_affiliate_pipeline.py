@@ -195,6 +195,49 @@ class Tests(unittest.TestCase):
         self.assertEqual(sheets.cell("A", 2, "Harness Status"), ap.S_IMPORTED)
         self.assertEqual(p.state.data["imports"], [])
 
+    def test_adopt_run_sends_reused_brands_only_for_rows_not_yet_run(self):
+        # Alpha: chưa chạy; Beta: Hermes đã chạy ở production (có Harness Status); Delta: không có trên sheet.
+        sheets = FakeSheets({"A": [HEADER, row("Alpha", "", "https://alpha.com/?ref=1"),
+                                   row("Beta", "", "https://beta.com/?ref=1", status=ap.S_WAITING)]})
+        csv_text = CSV + "Beta,US,dtc,Shoes,beta.com,https://beta.com/?ref=1,,,code,BETA5,,% off,5,,,5% Off Code,,no,Y\n"
+        harness = FakeMcp({
+            "get_run": lambda a: {"status": "done", "total": 3, "done": 3, "failed": 0, "failures": []},
+            "get_run_file": lambda a: csv_text if a["name"] == "offers.csv" else [
+                {"link": "https://alpha.com/?ref=1", "brand": {"domain": "alpha.com"}, "published": [1, 2], "held": []},
+                {"link": "https://beta.com/?ref=1", "brand": {"domain": "beta.com"}, "published": [1], "held": []},
+                {"link": "https://delta.com/?ref=1", "brand": {"domain": "delta.com"}, "published": [1], "held": []}],
+            "run_batch": lambda a: self.fail("must not start a new batch while adopting"),
+        })
+        sent = []
+        bulk = FakeMcp({
+            "import_status": lambda a: {"imports": []},
+            "check_sheet": lambda a: {"rows": []},
+            "send_sheet": lambda a: (sent.append(a), {"id": "imp-7"})[1],
+        })
+        out = []
+        cfg = make_cfg(self.tmp, ["A"])
+        p = ap.Pipeline(cfg, sheets, harness, bulk, out=out.append)
+        p.state.data["adopt"] = ["run-reuse-1"]
+        p.state.save()
+        p.tick(); p.report()
+        self.assertEqual(p.state.data["current"]["run_id"], "run-reuse-1")
+        self.assertTrue(p.state.data["current"]["adopted"])
+        self.assertEqual([i["link"] for i in p.state.data["current"]["items"]], ["https://alpha.com/?ref=1"])
+        self.assertEqual(sheets.cell("A", 2, "Harness Status"), ap.S_RUNNING)
+        self.assertEqual(sheets.cell("A", 3, "Harness Status"), ap.S_WAITING)   # Beta giữ nguyên
+        self.assertIn("Dùng lại run run-reuse-1", out[-1])
+
+        p = ap.Pipeline(cfg, sheets, harness, bulk, out=out.append)
+        p.tick(); p.report()
+        self.assertEqual(len(sent), 1)
+        self.assertIn("dùng lại từ dev", sent[0]["name"])
+        _, kept = ap.parse_csv_with_lines(sent[0]["csv"])
+        self.assertEqual(sorted({r["domain"] for _, r in kept}), ["alpha.com"])
+        self.assertEqual(sheets.cell("A", 2, "Harness Status"), ap.S_WAITING)
+        self.assertIn("(dùng lại từ dev)", sheets.cell("A", 2, "Harness Note"))
+        self.assertEqual(p.state.data["adopt"], [])
+        self.assertIsNone(p.state.data["current"])
+
     def test_send_once_does_not_resend_after_lost_answer(self):
         sheets = FakeSheets({"A": [HEADER]})
         bulk = FakeMcp({"import_status": lambda a: {"imports": [{"id": "imp-9", "name": "N", "state": "waiting"}]},
