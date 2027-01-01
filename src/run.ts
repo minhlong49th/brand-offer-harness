@@ -33,16 +33,28 @@ export function writeOutputs(results: BrandResult[], outDir: string) {
 
 export const PARTIAL_FILE = "results.partial.jsonl";
 
-/** Kết quả đã ghi dần của một lô (mỗi dòng một brand). Dòng hỏng ở cuối (tiến trình bị dừng giữa lúc ghi) bị bỏ qua. */
+/**
+ * Kết quả đã ghi dần của một lô (mỗi dòng một brand). Dòng hỏng ở cuối (tiến trình bị dừng giữa lúc ghi) bị bỏ qua.
+ * Có results.json thì đọc nó trước rồi ghép các dòng của results.partial.jsonl lên (cùng link thì dòng partial thắng), để lô
+ * đã xong mà file partial bị cleanup_temp xóa vẫn chạy tiếp được bằng --resume mà không chạy lại brand cũ.
+ */
 export function readPartial(outDir: string): BrandResult[] {
-  const f = `${outDir}/${PARTIAL_FILE}`;
-  if (!existsSync(f)) return [];
-  const out: BrandResult[] = [];
-  for (const line of readFileSync(f, "utf8").split("\n")) {
-    if (!line.trim()) continue;
-    try { out.push(JSON.parse(line) as BrandResult); } catch { /* dòng ghi dở */ }
+  const byLink = new Map<string, BrandResult>();
+  const final = `${outDir}/results.json`;
+  if (existsSync(final)) {
+    try {
+      const arr = JSON.parse(readFileSync(final, "utf8")) as unknown;
+      if (Array.isArray(arr)) for (const r of arr as BrandResult[]) if (r && typeof r.link === "string") byLink.set(r.link, r);
+    } catch { /* results.json hỏng: chỉ dùng partial */ }
   }
-  return out;
+  const f = `${outDir}/${PARTIAL_FILE}`;
+  if (existsSync(f)) {
+    for (const line of readFileSync(f, "utf8").split("\n")) {
+      if (!line.trim()) continue;
+      try { const r = JSON.parse(line) as BrandResult; byLink.delete(r.link); byLink.set(r.link, r); } catch { /* dòng ghi dở */ }
+    }
+  }
+  return [...byLink.values()];
 }
 
 /** Ghi offers.csv, review.md, results.json từ results.partial.jsonl, cho lô bị dừng giữa chừng (deploy lại, hết RAM). */

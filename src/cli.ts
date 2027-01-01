@@ -58,6 +58,21 @@ async function main() {
       log.info({ out: arg, brands: r.brands, rows: r.rows.length, csv_errors: r.errors.length }, "exported partial batch");
       return;
     }
+    case "cleanup": {
+      // Giống MCP tool cleanup_temp, để chạy trong terminal của worker (mỗi container có thư mục tạm riêng):
+      // pnpm -s harness cleanup [--dry-run] [--hours 24] [--include tmp,partials,logs]
+      const { CLEANUP_KINDS, cleanupTemp, DEFAULT_HOURS } = await import("./maintenance/cleanup.js");
+      const argv = process.argv.slice(3);
+      const val = (flag: string) => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : undefined; };
+      const hours = val("--hours") !== undefined ? Number(val("--hours")) : DEFAULT_HOURS;
+      const include = val("--include")?.split(",").map(s => s.trim()).filter(Boolean);
+      const bad = include?.filter(k => !(CLEANUP_KINDS as readonly string[]).includes(k));
+      if (bad?.length) throw new Error(`usage: pnpm harness cleanup [--dry-run] [--hours N] [--include ${CLEANUP_KINDS.join(",")}]; unknown: ${bad.join(",")}`);
+      const r = cleanupTemp({ dryRun: argv.includes("--dry-run"), olderThanHours: hours,
+        ...(include?.length ? { include: include as (typeof CLEANUP_KINDS)[number][] } : {}) });
+      console.log(JSON.stringify(r, null, 2));
+      return;
+    }
     case "verify": {
       if (!arg) throw new Error("usage: pnpm harness verify <offers.csv>");
       const { runVerify } = await import("./verify-list/index.js");

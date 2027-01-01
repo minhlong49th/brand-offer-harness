@@ -17,6 +17,7 @@ import type { RoQuery } from "./analytics/sql-query.js";
 import { toCsvRows } from "./verify-list/csv.js";
 import { readOffers } from "./verify-list/read.js";
 import type { ListStatus } from "./verify-list/verify.js";
+import { CLEANUP_KINDS, cleanupTemp, DEFAULT_HOURS, DEFAULT_KINDS, MAX_HOURS, MIN_HOURS, type CleanupOpts } from "./maintenance/cleanup.js";
 
 const text = (v: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(v, null, 2) }] });
 const fail = (msg: string) => ({ content: [{ type: "text" as const, text: msg }], isError: true });
@@ -50,11 +51,12 @@ function recordsToCsv(rows: Record<string, unknown>[]): string {
 
 /**
  * MCP server mỏng (C11): đưa link vào cùng hàng đợi và đọc trạng thái từ cùng DB. get_run_file chỉ đọc file kết quả của run.
- * Không có tool nào đổi cấu hình,
+ * cleanup_temp chỉ xóa file tạm trong các thư mục cố định (src/maintenance/cleanup.ts), không bao giờ xóa kết quả. Không có tool nào đổi cấu hình,
  * sửa exclusive_codes, duyệt offer hay import vào coupon-aggregator.
  */
 type VerifyFn = typeof import("./verify-list/index.js").verifyText;
-export function makeMcpServer(d: { db: Db; queue: Queue<BrandJob>; publicUrl?: string; verify?: VerifyFn; verifyFetcher?: import("./pipeline/probe.js").Fetcher; roQuery?: RoQuery }) {
+export function makeMcpServer(d: { db: Db; queue: Queue<BrandJob>; publicUrl?: string; verify?: VerifyFn; verifyFetcher?: import("./pipeline/probe.js").Fetcher; roQuery?: RoQuery;
+  cleanupRoots?: CleanupOpts["roots"] }) {
   const server = new McpServer({ name: "brand-offer-harness", version: "1.0.0" });
   const enqueue = async (links: string[]) => {
     const c = cfg().mcp;
@@ -172,6 +174,27 @@ export function makeMcpServer(d: { db: Db; queue: Queue<BrandJob>; publicUrl?: s
       const j = verifyJobs.get(verify_id);
       if (!j) return fail("verify job not found (jobs are kept in memory until the MCP server restarts)");
       return text(j);
+    });
+  server.registerTool("cleanup_temp", {
+    description: "Delete temporary files the harness leaves behind, so the server disk does not grow over time. "
+      + "tmp: folders Chromium and Playwright leave in the OS temp folder when a browser is stopped mid-run. "
+      + "partials: results.partial.jsonl of finished batch runs (results.json already holds the same data). "
+      + "logs: *.log in the logs folder of the output volume (off unless listed in include). "
+      + `Only files untouched for older_than_hours (default ${DEFAULT_HOURS}, at least ${MIN_HOURS}) are deleted, so a run in progress is not touched. `
+      + "Run results (offers.csv, results.json, review.md, report files), verify results, link files, config, .env and the database are never deleted; "
+      + "their sizes are listed under not_touched. Takes no paths. Set dry_run to see what would be deleted and how big it is, without deleting. "
+      + "Cleans only the container this MCP server runs in; the worker has its own temp folder (run `pnpm harness cleanup` there).",
+    inputSchema: {
+      dry_run: z.boolean().optional(),
+      older_than_hours: z.number().min(MIN_HOURS).max(MAX_HOURS).optional(),
+      include: z.array(z.enum(CLEANUP_KINDS)).min(1).max(CLEANUP_KINDS.length).optional(),
+    },
+    annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false } }, async ({ dry_run, older_than_hours, include }) => {
+      try {
+        const r = cleanupTemp({ dryRun: dry_run ?? false, olderThanHours: older_than_hours ?? DEFAULT_HOURS, include: include ?? DEFAULT_KINDS,
+          browserBusy: verifyRunning > 0, ...(d.cleanupRoots ? { roots: d.cleanupRoots } : {}) });
+        return text({ ...r, deleted: r.deleted.slice(0, 200), skipped: r.skipped.slice(0, 50), deleted_count: r.deleted.length, skipped_count: r.skipped.length });
+      } catch (e) { return fail(`cleanup failed: ${String(e).slice(0, 300)}`); }
     });
   return server;
 }
