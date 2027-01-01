@@ -3,7 +3,7 @@ import { clipProduct } from "../pipeline/product.js";
 import { EXPORT_COLUMNS, type Row, validateRow } from "../pipeline/validate-offer.js";
 import { trackingParams, withTracking } from "./tracking.js";
 
-const LABEL: Record<Offer["discount_type"], string> = {
+export const LABEL: Record<Offer["discount_type"], string> = {
   percent: "% off", amount: "amount off", up_to_percent: "up to % off",
   free_shipping: "free shipping", free_trial: "free trial", other: "other",
 };

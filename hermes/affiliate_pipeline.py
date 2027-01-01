@@ -23,6 +23,9 @@ Lệnh:
     python affiliate_pipeline.py --limit 3       lô nhỏ, cho lần chạy thử
     python affiliate_pipeline.py --init-columns  thêm 4 cột Harness vào tab nào còn thiếu (ghi dòng tiêu đề)
     python affiliate_pipeline.py --status        in tóm tắt file trạng thái
+    python affiliate_pipeline.py --adopt-run RUN_ID [RUN_ID ...]
+                                                 xếp run đã có sẵn của harness (ví dụ run "reuse" dùng lại dữ liệu dev) để
+                                                 các tick sau gửi đi như một lô thường, thay cho chọn brand mới
 Chỉ dùng thư viện chuẩn của Python 3.9+.
 """
 from __future__ import annotations
@@ -285,7 +288,7 @@ def write_harness(sheets: Sheets, info: TabInfo, row: int, values: dict[str, str
 class State:
     def __init__(self, path: Path):
         self.path = path
-        self.data: dict[str, Any] = {"current": None, "imports": [], "attempts": {}, "pending_send": None, "flags": {}}
+        self.data: dict[str, Any] = {"current": None, "imports": [], "attempts": {}, "pending_send": None, "flags": {}, "adopt": []}
         if path.exists():
             self.data.update(json.loads(path.read_text(encoding="utf-8")))
 
@@ -387,8 +390,9 @@ class Pipeline:
             self._tabs[name] = read_tab_info(self.sheets, name)
         return self._tabs[name]
 
-    def scan(self, want: int, retry: bool) -> list[Candidate]:
-        """Brand approved (Note trống, có Link affiliate). retry=False: Harness Status trống; retry=True: Status = Lỗi và còn lượt."""
+    def scan(self, want: int, retry: bool, only: Optional[set[str]] = None) -> list[Candidate]:
+        """Brand approved (Note trống, có Link affiliate). retry=False: Harness Status trống; retry=True: Status = Lỗi và còn lượt.
+        only: chỉ lấy các link này (run dùng lại từ dev)."""
         found: dict[str, Candidate] = {}
         attempts = self.state.data["attempts"]
         for tab in self.cfg.tabs:
@@ -406,7 +410,7 @@ class Pipeline:
             names = read_column(self.sheets, info, COL_NAME) if COL_NAME in info.cols else []
             status = read_column(self.sheets, info, COL_STATUS)
             for i, link in enumerate(links):
-                if not link or (i < len(notes) and notes[i]):
+                if not link or (i < len(notes) and notes[i]) or (only is not None and link not in only):
                     continue
                 st = status[i] if i < len(status) else ""
                 if retry:
@@ -476,6 +480,8 @@ class Pipeline:
                 self.state.data["flags"]["waiting_full"] = True
             return
         self.state.data["flags"].pop("waiting_full", None)
+        if self.adopt_next():
+            return
         cands = self.scan(limit, retry=False) or self.scan(limit, retry=True)
         if not cands:
             if not self.state.data["flags"].get("all_done"):
@@ -493,6 +499,36 @@ class Pipeline:
             self.write_rows(c.rows, c.link, {COL_STATUS: S_RUNNING, COL_RUN: run_id, COL_HNOTE: ""})
         if self.msgs:   # lô đầu tiên chạy im lặng; khi vừa báo lô trước xong thì nói luôn lô kế tiếp
             self.msgs.append(f"Bắt đầu lô {run_id}: {len(cands)} brand.")
+
+    def adopt_next(self) -> bool:
+        """Nhận run kế tiếp trong hàng --adopt-run làm lô hiện tại. True khi đã nhận một run (không chọn brand mới ở tick này)."""
+        queue = self.state.data.setdefault("adopt", [])
+        while queue:
+            run_id = queue[0]
+            s = self.harness.call("get_run", {"run_id": run_id})
+            if s.get("status") == "running":
+                return True
+            results = self.harness.call("get_run_file", {"run_id": run_id, "name": "results.json"})
+            if isinstance(results, str):
+                results = json.loads(results)
+            links = {r.get("link") for r in results if r.get("brand") and r.get("link")}
+            queue.pop(0)
+            cands = self.scan(len(links), retry=False, only=links) if links else []
+            if not cands:
+                self.msgs.append(f"Run {run_id}: không còn brand nào chưa chạy trên sheet, mình bỏ qua run này.")
+                self.state.save()
+                continue
+            missing = len(links) - len(cands)
+            if missing:
+                self.anom.log("adopt_links_not_on_sheet", run_id=run_id, count=missing)
+            self.state.data["current"] = {"run_id": run_id, "started_at": now_iso(), "adopted": True,
+                                          "items": [{"link": c.link, "name": c.name, "rows": c.rows} for c in cands]}
+            self.state.save()
+            for c in cands:
+                self.write_rows(c.rows, c.link, {COL_STATUS: S_RUNNING, COL_RUN: run_id, COL_HNOTE: "dùng lại từ dev"})
+            self.msgs.append(f"Dùng lại run {run_id} từ dữ liệu dev: {len(cands)} brand" + (f", {missing} brand đã chạy hoặc không có trên sheet" if missing else "") + ".")
+            return True
+        return False
 
     def check_running(self) -> bool:
         """True khi run hiện tại đã xong (done hoặc failed)."""
@@ -522,6 +558,14 @@ class Pipeline:
         domain_to_link = {(r.get("brand") or {}).get("domain"): r.get("link") for r in results if r.get("brand")}
 
         header, rows = parse_csv_with_lines(csv_text)
+        adopted = bool(cur.get("adopted"))
+        if adopted:
+            # Run dùng lại từ dev: chỉ gửi brand vừa nhận trên sheet, không gửi brand đã chạy hoặc không có trên sheet.
+            item_links = {i["link"] for i in cur["items"]}
+            keep = [r for _, r in rows if domain_to_link.get(r.get("domain", "")) in item_links]
+            if len(keep) != len(rows):
+                csv_text = to_csv(header, keep)
+                header, rows = parse_csv_with_lines(csv_text)
         bad: dict[int, str] = {}
         if rows:
             check = self.bulk.call("check_sheet", {"csv": csv_text})
@@ -544,7 +588,7 @@ class Pipeline:
                 dropped_per_link[lk] = dropped_per_link.get(lk, 0) + 1
 
         import_id = ""
-        name = f"Harness {run_id} ({len(cur['items'])} brand)"[:100]
+        name = f"Harness {run_id} ({len(cur['items'])} brand{', dùng lại từ dev' if adopted else ''})"[:100]
         if kept:
             clean = to_csv(header, kept)
             if len(kept) > CSV_MAX_ROWS or len(clean.encode("utf-8")) > CSV_MAX_BYTES:
@@ -568,7 +612,7 @@ class Pipeline:
             sent, dropped = sent_per_link.get(link, 0), dropped_per_link.get(link, 0)
             held = len(res.get("held") or [])
             if sent and import_id:
-                note = f"{sent} offer gửi duyệt" + (f", {dropped} dòng bị bỏ" if dropped else "")
+                note = f"{sent} offer gửi duyệt" + (f", {dropped} dòng bị bỏ" if dropped else "") + (" (dùng lại từ dev)" if adopted else "")
                 self.write_rows(rows_, link, {COL_STATUS: S_WAITING, COL_RUN: f"{run_id} · import {import_id}", COL_HNOTE: note})
                 import_items.append({"link": link, "rows": item["rows"]})
                 counts[S_WAITING] += 1
@@ -648,6 +692,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--limit", type=int)
     ap.add_argument("--init-columns", action="store_true")
     ap.add_argument("--status", action="store_true")
+    ap.add_argument("--adopt-run", nargs="+", metavar="RUN_ID")
     a = ap.parse_args(argv)
     cfg = Config.load()
     sheets = GapiSheets(cfg.gapi, cfg.sheet_id)
@@ -655,11 +700,19 @@ def main(argv: Optional[list[str]] = None) -> int:
         print("\n".join(init_columns(cfg, sheets)) or "Tab nào cũng đã có đủ 4 cột Harness.")
         return 0
     p = Pipeline(cfg, sheets, McpClient(cfg.harness_url, cfg.harness_token), McpClient(cfg.bulk_url, cfg.bulk_token))
+    if a.adopt_run:
+        q = p.state.data.setdefault("adopt", [])
+        added = [r for r in a.adopt_run if r not in q]
+        q.extend(added)
+        p.state.save()
+        print(f"Đã xếp {len(added)} run để gửi ở các tick sau: {', '.join(added) or '(không có run mới)'}. Hàng chờ: {len(q)} run.")
+        return 0
     if a.status:
         d = p.state.data
         cur = d["current"]
         print(f"Lô đang chạy: {cur['run_id'] + ' (' + str(len(cur['items'])) + ' brand)' if cur else 'không'}")
         print(f"Import chờ duyệt đang theo dõi: {len(d['imports'])}")
+        print(f"Run dùng lại đang chờ gửi: {len(d.get('adopt', []))}")
         print(f"Brand đã lỗi ít nhất một lần: {len(d['attempts'])}")
         return 0
     if a.dry_run:

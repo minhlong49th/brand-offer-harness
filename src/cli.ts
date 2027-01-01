@@ -93,6 +93,30 @@ async function main() {
       } finally { await pg.close(); }
       return;
     }
+    case "seed-prod":
+    case "reuse": {
+      // Chạy trong terminal của worker production: DATABASE_URL là database production, --from (hoặc DEV_DATABASE_URL) là database dev.
+      //   pnpm -s harness seed-prod --from "$DEV_DATABASE_URL"
+      //   pnpm -s harness reuse --from "$DEV_DATABASE_URL" [--dry-run] [--batch 50]
+      const argv = process.argv.slice(3);
+      const val = (flag: string) => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : undefined; };
+      const from = val("--from") ?? process.env.DEV_DATABASE_URL;
+      if (!from) throw new Error(`usage: pnpm harness ${cmd} --from <database dev> (hoặc đặt DEV_DATABASE_URL)`);
+      if (!process.env.DATABASE_URL) throw new Error(`${cmd} needs DATABASE_URL (database production)`);
+      const { assertDifferentDbs, reuseDev, seedProd } = await import("./maintenance/reuse.js");
+      const prod = openPgStore(process.env.DATABASE_URL);
+      const dev = openPgStore(from, { checkName: false });
+      try {
+        const ids = await assertDifferentDbs(dev.db, prod.db);
+        log.info({ from: ids.dev.db, to: ids.prod.db }, `${cmd}: dev -> production`);
+        if (cmd === "seed-prod") { console.log(JSON.stringify(await seedProd(dev.db, prod.db), null, 2)); return; }
+        const batch = val("--batch") ? Number(val("--batch")) : 50;
+        if (!Number.isInteger(batch) || batch < 1 || batch > 50) throw new Error("--batch phải từ 1 đến 50 (một lô Hermes gửi tối đa 500 dòng)");
+        const r = await reuseDev(dev.db, prod.db, { dryRun: argv.includes("--dry-run"), batch, log: m => console.log(m) });
+        console.log(JSON.stringify(r, null, 2));
+      } finally { await dev.close(); await prod.close(); }
+      return;
+    }
     case "api": {
       const { serve } = await import("@hono/node-server");
       const { makeApi } = await import("./api.js");

@@ -3,6 +3,7 @@
 - [giai-phap-research-brand-offer.md](giai-phap-research-brand-offer.md): nghiên cứu ban đầu (19/12/2026), các hướng đã cân nhắc, rủi ro pháp lý và kỹ thuật.
 - [spec-harness.md](spec-harness.md): spec triển khai C0 đến C11 (26/12/2026), thiết kế mà code đang theo.
 - [readonly-user.sql](readonly-user.sql): tạo user Postgres chỉ đọc cho agent (MCP tool `sql_query`).
+- [moi-truong-dev-prod.md](moi-truong-dev-prod.md): tách dev và production (01/01/2027), các bước chuyển và lệnh `seed-prod`, `reuse`.
 
 Hai tài liệu đầu là bản chép từ claude.ai ngày 30/12/2026. Phần dưới ghi những chỗ code đã khác spec, hoặc thêm sau ngày 26/12. Trạng thái từng cụm việc nằm ở [README.md](../README.md) của repo.
 
