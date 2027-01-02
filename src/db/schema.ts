@@ -186,3 +186,18 @@ export const thresholdHistory = pgTable("threshold_history", {
   decidedBy: text("decided_by").notNull().default("long"),
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// Brand của database dev (tháng 12/2026) chụp lại một lần khi production bắt đầu (Long chọn 01/01/2027). Worker dùng lại
+// brand "pending" ở lần đầu production gặp link đó: kiểm lại offer, đạt thì không chạy lại từ đầu. Hết "pending" là thôi tra cứu.
+export const devReuse = pgTable("dev_reuse", {
+  link: text("link").primaryKey(),
+  domain: text("domain").notNull(),
+  brand: jsonb("brand").$type<Record<string, unknown>>().notNull(),
+  offers: jsonb("offers").$type<Record<string, unknown>[]>().notNull().default(sql`'[]'::jsonb`),
+  status: text("status").notNull().default("pending"), // pending | checking | reused | rerun | skipped
+  reasons: jsonb("reasons").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  runId: text("run_id"),
+  offersKept: integer("offers_kept"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+});

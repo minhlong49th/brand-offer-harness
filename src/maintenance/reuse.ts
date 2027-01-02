@@ -20,8 +20,8 @@ import { verifyList, type ListResult } from "../verify-list/verify.js";
  * Không chép pages và candidates: lần chạy sau của production trích offer bằng code hiện tại.
  */
 
-type BrandRowDb = typeof t.brands.$inferSelect;
-type OfferRowDb = typeof t.offers.$inferSelect;
+export type BrandRowDb = typeof t.brands.$inferSelect;
+export type OfferRowDb = typeof t.offers.$inferSelect;
 
 export interface DbIdentity { db: string; addr: string | null; port: number | null }
 
@@ -149,6 +149,20 @@ export async function recheck(b: BrandRowDb, offers: OfferRowDb[], fetcher?: Fet
   return { kept, keptRows, dropped };
 }
 
+/** Ghi brand dev và các offer còn dùng được (đã kiểm lại) vào production. res.published và keptRows cùng thứ tự. */
+export async function writeReused(prod: Db, b: BrandRowDb, res: BrandResult, keptRows: OfferRowDb[]): Promise<void> {
+  const { domain: _d, ...rest } = b;
+  await prod.insert(t.brands).values({ ...b, lastRunAt: new Date(), notes: res.review })
+    .onConflictDoUpdate({ target: t.brands.domain, set: { ...rest, lastRunAt: new Date(), notes: res.review } });
+  for (const [i, o] of res.published.entries()) {
+    const src = keptRows[i];
+    if (!src) continue;
+    const { id: _id, ...row } = src;
+    await prod.insert(t.offers).values({ ...row, status: o.status, evidence: o.evidence, active: true, published: true,
+      needsReview: false, reviewReasons: [], updatedAt: new Date() }).onConflictDoNothing();
+  }
+}
+
 // ------------------------------------------------------------------ chạy
 
 export interface ReuseDecision { domain: string; link: string; decision: "reuse" | "rerun"; reasons: string[]; offers?: number; run_id?: string; at: string }
@@ -184,6 +198,8 @@ export async function reuseDev(dev: Db, prod: Db, opts: ReuseOpts = {}): Promise
   const state: ReuseState = existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")) : { decided: {} };
   const save = () => { if (!opts.dryRun) writeFileSync(statePath, JSON.stringify(state, null, 2)); };
 
+  const [auto] = await prod.select({ link: t.devReuse.link }).from(t.devReuse).limit(1);
+  if (auto) throw new Error("production đang dùng lại dữ liệu dev tự động trong worker (bảng dev_reuse đã có dữ liệu): xem pnpm -s harness dev-reuse status, không chạy reuse nữa");
   const brands = await dev.select().from(t.brands).where(isNotNull(t.brands.lastRunAt)).orderBy(t.brands.domain);
   const inProd = new Set((await prod.select({ link: t.runItems.link }).from(t.runItems)).map(r => r.link));
   const devOffers = brands.length ? await dev.select().from(t.offers).where(inArray(t.offers.domain, brands.map(b => b.domain))) : [];
@@ -244,17 +260,7 @@ export async function reuseDev(dev: Db, prod: Db, opts: ReuseOpts = {}): Promise
       const devByDomain = new Map(toCheck.map(x => [x.b.domain, x.b] as const));
       for (const res of results) {
         const b = devByDomain.get(res.brand!.domain)!;
-        const { domain: _d, ...rest } = b;
-        await prod.insert(t.brands).values({ ...b, lastRunAt: new Date(), notes: res.review })
-          .onConflictDoUpdate({ target: t.brands.domain, set: { ...rest, lastRunAt: new Date(), notes: res.review } });
-        const rows = keptRowsBy.get(b.domain) ?? [];
-        for (const [i, o] of res.published.entries()) {
-          const src = rows[i];
-          if (!src) continue;
-          const { id: _id, ...row } = src;
-          await prod.insert(t.offers).values({ ...row, status: o.status, evidence: o.evidence, active: true, published: true,
-            needsReview: false, reviewReasons: [], updatedAt: new Date() }).onConflictDoNothing();
-        }
+        await writeReused(prod, b, res, keptRowsBy.get(b.domain) ?? []);
       }
       const { runId } = await createRun(prod, results.map(r => r.link), "reuse");
       for (const r of results) await markDone(prod, { runId, link: r.link }, r);

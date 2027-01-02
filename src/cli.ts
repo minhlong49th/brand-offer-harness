@@ -117,6 +117,30 @@ async function main() {
       } finally { await dev.close(); await prod.close(); }
       return;
     }
+    case "dev-reuse": {
+      // pnpm -s harness dev-reuse status            số brand dev đang chờ, đã dùng lại, phải chạy lại
+      // pnpm -s harness dev-reuse snapshot [--from]  chụp database dev vào dev_reuse (worker tự làm khi khởi động)
+      const argv = process.argv.slice(3);
+      const sub = argv[0] ?? "status";
+      if (!process.env.DATABASE_URL) throw new Error("dev-reuse needs DATABASE_URL (database production)");
+      const { devReuseStatus, snapshotDev } = await import("./maintenance/dev-reuse.js");
+      const prod = openPgStore(process.env.DATABASE_URL);
+      try {
+        if (sub === "snapshot") {
+          const i = argv.indexOf("--from");
+          const from = (i >= 0 ? argv[i + 1] : undefined) ?? process.env.DEV_DATABASE_URL;
+          if (!from) throw new Error("usage: pnpm harness dev-reuse snapshot --from <database dev> (hoặc đặt DEV_DATABASE_URL)");
+          const dev = openPgStore(from, { checkName: false });
+          try {
+            const { assertDifferentDbs } = await import("./maintenance/reuse.js");
+            await assertDifferentDbs(dev.db, prod.db);
+            console.log(JSON.stringify(await snapshotDev(dev.db, prod.db), null, 2));
+          } finally { await dev.close(); }
+        } else if (sub === "status") console.log(JSON.stringify(await devReuseStatus(prod.db), null, 2));
+        else throw new Error("usage: pnpm harness dev-reuse status | snapshot [--from <database dev>]");
+      } finally { await prod.close(); }
+      return;
+    }
     case "api": {
       const { serve } = await import("@hono/node-server");
       const { makeApi } = await import("./api.js");
@@ -143,7 +167,21 @@ async function main() {
       const c = cfg();
       const driver = c.verify.enabled && c.verify.playwright_fallback ? lazyDriver() : undefined;
       await pg.store.noteScoring(c.publish_threshold, { ...c.scoring });
-      const w = startBrandWorker(redisConnection(), { db: pg.db, store: pg.store, sink: pg.sink, ...(driver ? { driver } : {}) });
+      // Dùng lại dữ liệu dev (Long chọn 01/01/2027): chụp database dev một lần vào dev_reuse khi bảng còn trống, rồi thôi đọc nó.
+      const { makeDevReuser, snapshotDev } = await import("./maintenance/dev-reuse.js");
+      if (process.env.DEV_DATABASE_URL) {
+        const dev = openPgStore(process.env.DEV_DATABASE_URL, { checkName: false });
+        try {
+          const { assertDifferentDbs } = await import("./maintenance/reuse.js");
+          await assertDifferentDbs(dev.db, pg.db);
+          const snap = await snapshotDev(dev.db, pg.db);
+          if (snap.taken) log.info(snap, "dev reuse snapshot taken; DEV_DATABASE_URL is no longer needed and can be removed");
+          else log.info("dev reuse snapshot already taken; DEV_DATABASE_URL is not read and can be removed");
+        } catch (e) { log.error({ e: String(e).slice(0, 300) }, "dev reuse snapshot failed; every brand runs in full"); }
+        finally { await dev.close().catch(() => undefined); }
+      }
+      const devReuse = makeDevReuser(pg.db);
+      const w = startBrandWorker(redisConnection(), { db: pg.db, store: pg.store, sink: pg.sink, devReuse, ...(driver ? { driver } : {}) });
       const stop = async () => { log.info("worker stopping"); await w.close(); await driver?.shutdown(); await pg.close(); process.exit(0); };
       process.on("SIGTERM", stop); process.on("SIGINT", stop);
       log.info({ concurrency: c.queue.brand_concurrency }, "harness worker started");
@@ -211,7 +249,7 @@ async function main() {
       return;
     }
     default:
-      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> [--resume dir] | export <run dir> | verify <offers.csv> | report thresholds | analytics <report> [days] | api | worker | due | probe-blocks [dir] | eval <run dir> | compare-models [label,...] | mcp [--stdio]");
+      console.log("usage: pnpm harness check-config | brand <link> | research <link> | probe-fixtures [dir] | run <links.txt|gold> [--resume dir] | export <run dir> | verify <offers.csv> | report thresholds | analytics <report> [days] | seed-prod | reuse | dev-reuse status|snapshot | api | worker | due | probe-blocks [dir] | eval <run dir> | compare-models [label,...] | mcp [--stdio]");
       process.exitCode = cmd ? 1 : 0;
   }
 }

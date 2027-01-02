@@ -58,6 +58,26 @@ Không dán mật khẩu vào chat.
     như bảng trên, deploy, rồi bật Autodeploy. Staging không dùng chung database với production nên deploy được trước các
     bước 1 đến 9. Thử nghiệm gửi vào staging của coupon-aggregator bằng tay, hoặc bằng một bản sao sheet.
 
+## Dùng lại tự động trong worker (thay cho bước 6 đến 9)
+
+Long chọn ngày 01/01/2027 (giữ production trên database `harness`, không tạo `harness_prod`): thay vì chạy `harness reuse`
+nhiều lần rồi `--adopt-run`, worker production tự dùng lại brand dev khi Hermes gửi tới link đó lần đầu.
+
+1. **Chụp một lần:** deploy production có `DEV_DATABASE_URL` trỏ tới `harness_dev`. Khi khởi động, worker thấy bảng `dev_reuse`
+   còn trống thì đọc database dev một lần, phân loại theo luật ở mục dưới (không gọi mạng) và ghi vào `dev_reuse`: brand đủ thông
+   tin là `pending`, brand thiếu hoặc sai là `rerun`, brand production đã chạy là `skipped`. Log worker ghi
+   "dev reuse snapshot taken". Từ đó worker không đọc database dev nữa: xóa `DEV_DATABASE_URL` khỏi compose production được
+   ngay, và dữ liệu thử trên staging sau này không vào production.
+2. **Bật lại cron Hermes** như cũ. Không cần `--adopt-run`.
+3. **Khi gặp link `pending`:** worker kiểm lại offer dev (thử giỏ các mã, tải lại trang deal, mã riêng của Long giữ nguyên).
+   Còn offer thì ghi brand và offer vào production và trả kết quả như một brand chạy xong, không gọi LLM; Hermes ghi
+   "(dùng lại từ dev)" vào Harness Note. Hết offer hoặc lỗi thì chạy đầy đủ như brand mới. Mỗi link chỉ xét một lần, nên lần
+   kiểm lại định kỳ sau này luôn chạy đầy đủ. Lỗi khi tra bảng `dev_reuse` không làm hỏng brand: worker chạy đầy đủ.
+4. **Tự dừng:** khi không còn dòng `pending`, log worker ghi "dev reuse finished" và worker thôi tra bảng.
+5. **Xem tiến độ** trong terminal worker: `cd /app && pnpm -s harness dev-reuse status` (số dòng theo trạng thái và lý do).
+
+Dùng một trong hai cách: `harness reuse` dừng với lỗi khi bảng `dev_reuse` đã có dữ liệu.
+
 ## Dùng lại theo luật nào
 
 - Brand dùng lại khi có market, brand_type, một category hợp brand_type, logo, about đúng luật (brand đã duyệt thì chỉ cần có),

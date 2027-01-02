@@ -11,6 +11,8 @@ import { pgStore } from "../src/db/store.js";
 import type { BrandResult } from "../src/pipeline/run-brand.js";
 import { dueLinks } from "../src/queue/runs.js";
 import { brandQueue, enqueueRun, redisConnection, startBrandWorker } from "../src/queue/worker.js";
+import { createRun } from "../src/queue/runs.js";
+import type { DevReuser } from "../src/maintenance/dev-reuse.js";
 import { testDb } from "./helpers-db.js";
 
 const hasRedis = existsSync("/usr/bin/redis-server") || Boolean(process.env.TEST_REDIS_URL);
@@ -134,4 +136,28 @@ describe.skipIf(!hasRedis)("queue, worker and API (real Redis)", () => {
     expect((await dueLinks(db)).sort()).toEqual(["https://fresh.com/?ref=1", "https://old.com/?ref=1"]);
     await pg.close();
   });
+  it("uses the dev reuse result when there is one, runs the brand in full otherwise, and survives a lookup error", async () => {
+    const { db, pg } = await testDb();
+    const q = brandQueue(redisConnection(URL_));
+    const full: string[] = [];
+    const devReuse: DevReuser = {
+      finished: () => false,
+      tryReuse: async link => {
+        if (link.includes("boom")) throw new Error("dev_reuse table missing");
+        return link.includes("dev") ? { ...result(link), review: ["reused from dev database"], costUsd: 0 } : null;
+      },
+    };
+    const w = startBrandWorker(redisConnection(URL_), { db, store: pgStore(db), devReuse,
+      runBrand: async link => { full.push(link); return result(link); } });
+    const links = ["https://dev.com/", "https://new.com/", "https://boom.com/"];
+    const { runId } = await createRun(db, links, "test");
+    await enqueueRun(q, runId, links);
+    await wait(async () => (await db.select().from(t.runs).where(eq(t.runs.id, runId)))[0]?.status === "done");
+    expect(full.sort()).toEqual(["https://boom.com/", "https://new.com/"]);
+    const items = await db.select().from(t.runItems).where(eq(t.runItems.runId, runId));
+    const dev = items.find(i => i.link === "https://dev.com/")!;
+    expect((dev.result as { review: string[] }).review).toEqual(["reused from dev database"]);
+    expect(items.every(i => i.status === "done")).toBe(true);
+    await w.close(); await q.close(); await pg.close();
+  }, 30000);
 });
