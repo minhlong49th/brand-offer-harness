@@ -238,6 +238,25 @@ class Tests(unittest.TestCase):
         self.assertEqual(p.state.data["adopt"], [])
         self.assertIsNone(p.state.data["current"])
 
+    def test_normal_batch_marks_brands_the_worker_reused_from_dev(self):
+        sheets = FakeSheets({"A": [HEADER, row("Alpha", "", "https://alpha.com/?ref=1")]})
+        harness = FakeMcp({
+            "run_batch": lambda a: {"run_id": "run-9"},
+            "get_run": lambda a: {"status": "done", "total": 1, "done": 1, "failed": 0, "failures": []},
+            "get_run_file": lambda a: CSV if a["name"] == "offers.csv" else [
+                {"link": "https://alpha.com/?ref=1", "brand": {"domain": "alpha.com"}, "published": [1, 2], "held": [],
+                 "review": ["reused from dev database (last dev run 2026-12-30), rechecked 2027-01-02"]}],
+        })
+        bulk = FakeMcp({"import_status": lambda a: {"imports": []}, "check_sheet": lambda a: {"rows": []},
+                        "send_sheet": lambda a: {"id": "imp-8"}})
+        cfg = make_cfg(self.tmp, ["A"])
+        p = ap.Pipeline(cfg, sheets, harness, bulk, out=lambda s: None)
+        p.tick(); p.report()
+        p = ap.Pipeline(cfg, sheets, harness, bulk, out=lambda s: None)
+        p.tick(); p.report()
+        self.assertEqual(sheets.cell("A", 2, "Harness Status"), ap.S_WAITING)
+        self.assertEqual(sheets.cell("A", 2, "Harness Note"), "2 offer gửi duyệt (dùng lại từ dev)")
+
     def test_send_once_does_not_resend_after_lost_answer(self):
         sheets = FakeSheets({"A": [HEADER]})
         bulk = FakeMcp({"import_status": lambda a: {"imports": [{"id": "imp-9", "name": "N", "state": "waiting"}]},

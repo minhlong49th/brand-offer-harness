@@ -612,7 +612,8 @@ class Pipeline:
             sent, dropped = sent_per_link.get(link, 0), dropped_per_link.get(link, 0)
             held = len(res.get("held") or [])
             if sent and import_id:
-                note = f"{sent} offer gửi duyệt" + (f", {dropped} dòng bị bỏ" if dropped else "") + (" (dùng lại từ dev)" if adopted else "")
+                from_dev = adopted or any(str(x).startswith("reused from dev database") for x in (res.get("review") or []))
+                note = f"{sent} offer gửi duyệt" + (f", {dropped} dòng bị bỏ" if dropped else "") + (" (dùng lại từ dev)" if from_dev else "")
                 self.write_rows(rows_, link, {COL_STATUS: S_WAITING, COL_RUN: f"{run_id} · import {import_id}", COL_HNOTE: note})
                 import_items.append({"link": link, "rows": item["rows"]})
                 counts[S_WAITING] += 1

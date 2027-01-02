@@ -6,6 +6,7 @@ import { log } from "../log.js";
 import type { Store } from "../db/store.js";
 import type { Db } from "../db/store.js";
 import { runBrand as realRunBrand, type BrandResult } from "../pipeline/run-brand.js";
+import type { DevReuser } from "../maintenance/dev-reuse.js";
 import type { ResearchDeps } from "../pipeline/research.js";
 import { and, eq, inArray, lt } from "drizzle-orm";
 import * as t from "../db/schema.js";
@@ -66,6 +67,8 @@ export function slots(n: number) {
 export interface WorkerDeps {
   db: Db; store: Store; sink?: CallSink; driver?: BrowserDriver;
   runBrand?: (link: string, deps: ResearchDeps) => Promise<BrandResult>;
+  /** Dùng lại brand dev ở lần đầu production gặp link (dev_reuse); null thì chạy đầy đủ. */
+  devReuse?: DevReuser;
   workerOpts?: { stalledInterval?: number; lockDuration?: number; backoffMs?: number; sweepMs?: number };
 }
 
@@ -120,7 +123,10 @@ export function startBrandWorker(connection: ConnectionOptions, d: WorkerDeps) {
     }
     try {
       await markRunning(d.db, job.data, job.attemptsMade + 1);
-      const r = await run(link, { store: d.store, runId, ...(d.sink ? { sink: d.sink } : {}), ...(d.driver ? { driver: d.driver } : {}), verifySlot });
+      // Lỗi khi tra dev_reuse không được làm hỏng brand: chạy đầy đủ như thường.
+      const reused = d.devReuse ? await d.devReuse.tryReuse(link, runId, verifySlot).catch(e => {
+        log.warn({ link, e: String(e).slice(0, 200) }, "dev reuse lookup failed, running the brand in full"); return null; }) : null;
+      const r = reused ?? await run(link, { store: d.store, runId, ...(d.sink ? { sink: d.sink } : {}), ...(d.driver ? { driver: d.driver } : {}), verifySlot });
       await markDone(d.db, job.data, r);
       return { published: r.published.length };
     } finally {
